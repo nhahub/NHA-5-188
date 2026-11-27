@@ -1,3 +1,7 @@
 fastapi
 uvicorn[standard]
 sqlmodel
+joblib
+pandas
+scikit-learn
+python-multipart

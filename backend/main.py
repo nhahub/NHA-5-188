@@ -1,22 +1,40 @@
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+import logging
+import os
+from pathlib import Path
 from typing import Optional
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.staticfiles import StaticFiles
 from sqlmodel import Session, select
 
+from fall_detection.classifier import DEFAULT_MODEL_DIR, FallClassifier
+
 from .database import create_db_and_tables, get_session
-from .models import Location, ElderlyProfile, FallEvent
+from .models import CameraFall, Location, ElderlyProfile, FallEvent
+from .care import router as care_router
+from .vision_routes import router as vision_router, face_available, vision_available
 from .schemas import (
     LocationCreate, LocationRead,
     ProfileCreate, ProfileRead,
-    EventCreate, EventRead,
+    EventCreate, EventRead, PredictionRequest, PredictionRead,
 )
+
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     create_db_and_tables()
+    directory = Path(os.environ.get("FALL_MODEL_DIR", str(DEFAULT_MODEL_DIR)))
+    app.state.classifier = None
+    try:
+        app.state.classifier = FallClassifier(directory)
+    except FileNotFoundError:
+        logger.warning("Fall model package is missing or incomplete at %s", directory)
+    except Exception:
+        logger.exception("Could not load the fall model package at %s", directory)
     yield
 
 
@@ -25,6 +43,9 @@ app = FastAPI(
     version="0.1.0",
     lifespan=lifespan,
 )
+app.include_router(vision_router)
+app.include_router(care_router)
+app.mount("/app", StaticFiles(directory=Path(__file__).resolve().parents[1] / "frontend", html=True), name="dashboard")
 
 
 @app.get("/")
@@ -33,12 +54,25 @@ def home():
 
 
 @app.get("/health")
-def health():
+def health(request: Request):
     return {
         "status": "ok",
-        "model_loaded": False,
+        "model_loaded": request.app.state.classifier is not None,
         "camera_enabled": False,
+        "video_analysis_available": vision_available(),
+        "face_preview_available": face_available() and vision_available(),
     }
+
+
+@app.post("/predict", response_model=PredictionRead)
+def predict(data: PredictionRequest, request: Request):
+    classifier = request.app.state.classifier
+    if classifier is None:
+        raise HTTPException(503, "Fall classifier is unavailable.")
+    try:
+        return classifier.predict(data.features)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 # LOCATIONS
@@ -141,7 +175,9 @@ def person_history(
         .where(FallEvent.person_id == person_id)
         .order_by(FallEvent.occurred_at.desc())
     )
-    return session.exec(statement).all()
+    events = list(session.exec(statement).all())
+    events.extend(session.exec(select(CameraFall).where(CameraFall.person_id == person_id)).all())
+    return sorted(events, key=lambda event: (event.occurred_at, event.id), reverse=True)
 
 
 @app.get(
@@ -160,4 +196,6 @@ def location_history(
         .where(FallEvent.location_id == location_id)
         .order_by(FallEvent.occurred_at.desc())
     )
-    return session.exec(statement).all()
+    events = list(session.exec(statement).all())
+    events.extend(session.exec(select(CameraFall).where(CameraFall.location_id == location_id)).all())
+    return sorted(events, key=lambda event: (event.occurred_at, event.id), reverse=True)

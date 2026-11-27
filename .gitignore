@@ -1,0 +1,5 @@
+__pycache__/
+.venv/
+fall_detection.db
+artifacts/
+*.pt

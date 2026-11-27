@@ -49,3 +49,44 @@ class FallEvent(SQLModel, table=True):
 
     occurred_at: datetime = Field(default_factory=utc_now)
     created_at: datetime = Field(default_factory=utc_now)
+
+class CameraFall(SQLModel, table=True):
+    """An alert that must be dispatched even when resident identity is unresolved."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    location_id: int = Field(foreign_key="location.id", index=True)
+    person_id: Optional[int] = Field(default=None, foreign_key="elderlyprofile.id", index=True)
+    suggested_person_id: Optional[int] = Field(default=None, foreign_key="elderlyprofile.id")
+    event_type: str = "fall_detected"
+    confidence: Optional[float] = None
+    source: str = "model"
+    alert_status: str = Field(default="pending", index=True)
+    notes: Optional[str] = None
+    occurred_at: datetime = Field(default_factory=utc_now)
+    created_at: datetime = Field(default_factory=utc_now)
+
+
+class CareContact(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    location_id: int = Field(foreign_key="location.id", index=True)
+    person_id: Optional[int] = Field(default=None, foreign_key="elderlyprofile.id", index=True)
+    role: str
+    name: str
+    phone: str
+    notify: bool = False
+
+
+class ResidentFace(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    person_id: int = Field(foreign_key="elderlyprofile.id", index=True)
+    image: bytes
+
+
+class FamilyFollowup(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    camera_event_id: int = Field(foreign_key="camerafall.id", unique=True)
+    person_id: int = Field(foreign_key="elderlyprofile.id")
+    location_id: int = Field(foreign_key="location.id")
+    event_type: str = "fall_detected"
+    alert_status: str = Field(default="pending", index=True)
+    occurred_at: datetime
+    created_at: datetime = Field(default_factory=utc_now)

@@ -1,0 +1,84 @@
+feature,definition,units,missing
+box_ratio_mean,mean: box width / height,ratio (>0),Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+box_ratio_min,min: box width / height,ratio (>0),Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+box_ratio_max,max: box width / height,ratio (>0),Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+box_ratio_std,std: box width / height,ratio (>0),Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+box_ratio_delta,delta: box width / height,"ratio (>0); delta is last minus first, signed",Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+box_width_n_mean,mean: box width / image width,"image-width fraction [0,1]",Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+box_width_n_min,min: box width / image width,"image-width fraction [0,1]",Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+box_width_n_max,max: box width / image width,"image-width fraction [0,1]",Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+box_width_n_std,std: box width / image width,"image-width fraction [0,1]",Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+box_width_n_delta,delta: box width / image width,"image-width fraction [0,1]; delta is last minus first, signed",Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+box_height_n_mean,mean: box height / image height,"image-height fraction [0,1]",Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+box_height_n_min,min: box height / image height,"image-height fraction [0,1]",Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+box_height_n_max,max: box height / image height,"image-height fraction [0,1]",Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+box_height_n_std,std: box height / image height,"image-height fraction [0,1]",Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+box_height_n_delta,delta: box height / image height,"image-height fraction [0,1]; delta is last minus first, signed",Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+box_area_frac_mean,mean: box area / image area,"image-area fraction [0,1]",Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+box_area_frac_min,min: box area / image area,"image-area fraction [0,1]",Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+box_area_frac_max,max: box area / image area,"image-area fraction [0,1]",Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+box_area_frac_std,std: box area / image area,"image-area fraction [0,1]",Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+box_area_frac_delta,delta: box area / image area,"image-area fraction [0,1]; delta is last minus first, signed",Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+box_cx_n_mean,mean: box horizontal centre / image width,"image-width fraction [0,1]",Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+box_cx_n_min,min: box horizontal centre / image width,"image-width fraction [0,1]",Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+box_cx_n_max,max: box horizontal centre / image width,"image-width fraction [0,1]",Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+box_cx_n_std,std: box horizontal centre / image width,"image-width fraction [0,1]",Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+box_cx_n_delta,delta: box horizontal centre / image width,"image-width fraction [0,1]; delta is last minus first, signed",Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+box_cy_n_mean,mean: box vertical centre / image height,"image-height fraction [0,1]",Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+box_cy_n_min,min: box vertical centre / image height,"image-height fraction [0,1]",Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+box_cy_n_max,max: box vertical centre / image height,"image-height fraction [0,1]",Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+box_cy_n_std,std: box vertical centre / image height,"image-height fraction [0,1]",Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+box_cy_n_delta,delta: box vertical centre / image height,"image-height fraction [0,1]; delta is last minus first, signed",Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+torso_angle_deg_mean,mean: unsigned shoulder-midpoint to hip-midpoint angle from vertical,"degrees [0,90]",Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+torso_angle_deg_min,min: unsigned shoulder-midpoint to hip-midpoint angle from vertical,"degrees [0,90]",Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+torso_angle_deg_max,max: unsigned shoulder-midpoint to hip-midpoint angle from vertical,"degrees [0,90]",Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+torso_angle_deg_std,std: unsigned shoulder-midpoint to hip-midpoint angle from vertical,"degrees [0,90]",Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+torso_angle_deg_delta,delta: unsigned shoulder-midpoint to hip-midpoint angle from vertical,"degrees [0,90]; delta is last minus first, signed",Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+hip_y_n_mean,mean: mean of both hip y coordinates / image height,"image-height fraction [0,1]",Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+hip_y_n_min,min: mean of both hip y coordinates / image height,"image-height fraction [0,1]",Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+hip_y_n_max,max: mean of both hip y coordinates / image height,"image-height fraction [0,1]",Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+hip_y_n_std,std: mean of both hip y coordinates / image height,"image-height fraction [0,1]",Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+hip_y_n_delta,delta: mean of both hip y coordinates / image height,"image-height fraction [0,1]; delta is last minus first, signed",Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+head_y_n_mean,mean: nose y / image height,"image-height fraction [0,1]",Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+head_y_n_min,min: nose y / image height,"image-height fraction [0,1]",Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+head_y_n_max,max: nose y / image height,"image-height fraction [0,1]",Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+head_y_n_std,std: nose y / image height,"image-height fraction [0,1]",Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+head_y_n_delta,delta: nose y / image height,"image-height fraction [0,1]; delta is last minus first, signed",Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+kp_visible_frac_mean,mean: valid confidence-qualified joints / 17,"fraction [0,1]",Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+kp_visible_frac_min,min: valid confidence-qualified joints / 17,"fraction [0,1]",Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+kp_visible_frac_max,max: valid confidence-qualified joints / 17,"fraction [0,1]",Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+kp_visible_frac_std,std: valid confidence-qualified joints / 17,"fraction [0,1]",Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+kp_visible_frac_delta,delta: valid confidence-qualified joints / 17,"fraction [0,1]; delta is last minus first, signed",Unavailable if no valid observations; delta needs exact endpoints. std uses ddof=0.
+box_cx_speed_w_s_mean,mean of box_cx_speed_w_s; positive vertical velocity points down,image widths/s,Needs consecutive valid observations and timestamps; no derivative across gaps.
+box_cx_speed_w_s_absmax,absmax of box_cx_speed_w_s; positive vertical velocity points down,image widths/s,Needs consecutive valid observations and timestamps; no derivative across gaps.
+box_cx_speed_w_s_max,max of box_cx_speed_w_s; positive vertical velocity points down,image widths/s,Needs consecutive valid observations and timestamps; no derivative across gaps.
+box_cy_speed_h_s_mean,mean of box_cy_speed_h_s; positive vertical velocity points down,image heights/s,Needs consecutive valid observations and timestamps; no derivative across gaps.
+box_cy_speed_h_s_absmax,absmax of box_cy_speed_h_s; positive vertical velocity points down,image heights/s,Needs consecutive valid observations and timestamps; no derivative across gaps.
+box_cy_speed_h_s_max,max of box_cy_speed_h_s; positive vertical velocity points down,image heights/s,Needs consecutive valid observations and timestamps; no derivative across gaps.
+box_height_speed_h_s_mean,mean of box_height_speed_h_s; positive vertical velocity points down,image heights/s,Needs consecutive valid observations and timestamps; no derivative across gaps.
+box_height_speed_h_s_absmax,absmax of box_height_speed_h_s; positive vertical velocity points down,image heights/s,Needs consecutive valid observations and timestamps; no derivative across gaps.
+box_height_speed_h_s_max,max of box_height_speed_h_s; positive vertical velocity points down,image heights/s,Needs consecutive valid observations and timestamps; no derivative across gaps.
+box_area_speed_s_mean,mean of box_area_speed_s; positive vertical velocity points down,image-area fraction/s,Needs consecutive valid observations and timestamps; no derivative across gaps.
+box_area_speed_s_absmax,absmax of box_area_speed_s; positive vertical velocity points down,image-area fraction/s,Needs consecutive valid observations and timestamps; no derivative across gaps.
+box_area_speed_s_max,max of box_area_speed_s; positive vertical velocity points down,image-area fraction/s,Needs consecutive valid observations and timestamps; no derivative across gaps.
+hip_y_speed_h_s_mean,mean of hip_y_speed_h_s; positive vertical velocity points down,image heights/s,Needs consecutive valid observations and timestamps; no derivative across gaps.
+hip_y_speed_h_s_absmax,absmax of hip_y_speed_h_s; positive vertical velocity points down,image heights/s,Needs consecutive valid observations and timestamps; no derivative across gaps.
+hip_y_speed_h_s_max,max of hip_y_speed_h_s; positive vertical velocity points down,image heights/s,Needs consecutive valid observations and timestamps; no derivative across gaps.
+head_y_speed_h_s_mean,mean of head_y_speed_h_s; positive vertical velocity points down,image heights/s,Needs consecutive valid observations and timestamps; no derivative across gaps.
+head_y_speed_h_s_absmax,absmax of head_y_speed_h_s; positive vertical velocity points down,image heights/s,Needs consecutive valid observations and timestamps; no derivative across gaps.
+head_y_speed_h_s_max,max of head_y_speed_h_s; positive vertical velocity points down,image heights/s,Needs consecutive valid observations and timestamps; no derivative across gaps.
+angle_speed_deg_s_mean,mean of angle_speed_deg_s; positive vertical velocity points down,degrees/s,Needs consecutive valid observations and timestamps; no derivative across gaps.
+angle_speed_deg_s_absmax,absmax of angle_speed_deg_s; positive vertical velocity points down,degrees/s,Needs consecutive valid observations and timestamps; no derivative across gaps.
+angle_speed_deg_s_max,max of angle_speed_deg_s; positive vertical velocity points down,degrees/s,Needs consecutive valid observations and timestamps; no derivative across gaps.
+hip_y_accel_h_s2_mean,mean of hip_y_accel_h_s2; positive vertical velocity points down,image heights/s^2,Needs consecutive valid observations and timestamps; no derivative across gaps.
+hip_y_accel_h_s2_absmax,absmax of hip_y_accel_h_s2; positive vertical velocity points down,image heights/s^2,Needs consecutive valid observations and timestamps; no derivative across gaps.
+hip_y_accel_h_s2_max,max of hip_y_accel_h_s2; positive vertical velocity points down,image heights/s^2,Needs consecutive valid observations and timestamps; no derivative across gaps.
+joint_speed_h_s_mean,mean of joint_speed_h_s; positive vertical velocity points down,image heights/s,Needs consecutive valid observations and timestamps; no derivative across gaps.
+joint_speed_h_s_absmax,absmax of joint_speed_h_s; positive vertical velocity points down,image heights/s,Needs consecutive valid observations and timestamps; no derivative across gaps.
+joint_speed_h_s_max,max of joint_speed_h_s; positive vertical velocity points down,image heights/s,Needs consecutive valid observations and timestamps; no derivative across gaps.
+raw_missing_frac,"fraction of unavailable samples across box ratio/centre, torso angle and hip y","fraction [0,1]",Unknown remains blank; an unknown ground state resets the continuous run.
+ground_known_frac,frames where raw torso angle and box ratio are both known / window frames,"fraction [0,1]",Unknown remains blank; an unknown ground state resets the continuous run.
+ground_fraction_known,horizontal-posture candidates / known ground-state frames,"fraction [0,1]",Unknown remains blank; an unknown ground state resets the continuous run.
+ground_time_window_s,sum of intervals INSIDE window with candidate true at both endpoints; observed lower bound,"seconds [0, window elapsed]",Unknown remains blank; an unknown ground state resets the continuous run.
+ground_run_end_s,current continuous observed candidate run at window end; carries past-only state from earlier frames,seconds >=0; can exceed window,Unknown remains blank; an unknown ground state resets the continuous run.
+ground_run_max_s,largest continuous observed candidate run value in window; carries past-only state,seconds >=0; can exceed window,Unknown remains blank; an unknown ground state resets the continuous run.

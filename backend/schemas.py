@@ -52,7 +52,7 @@ class EventCreate(SQLModel):
 
 class EventRead(SQLModel):
     id: int
-    person_id: int
+    person_id: int | None
     location_id: int
     event_type: str
     confidence: Optional[float]
@@ -61,3 +61,17 @@ class EventRead(SQLModel):
     notes: Optional[str]
     occurred_at: datetime
     created_at: datetime
+
+
+class PredictionRequest(SQLModel):
+    features: dict[str, float | None]
+
+
+class PredictionRead(SQLModel):
+    prediction: Literal["Fall", "Not Fall"]
+    fall_score: float
+    threshold: float
+    model_version: str
+    fallen_score: float | None = None
+    fallen_threshold: float | None = None
+    fallen_posture: bool | None = None

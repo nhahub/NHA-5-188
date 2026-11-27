@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fall Detection | Monitor</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="brand" href="#monitor"><span class="brand-mark" aria-hidden="true">+</span><span>Fall Detection<small>Monitoring workspace</small></span></a>
+    <nav aria-label="Workspace">
+      <a href="#monitor"><span aria-hidden="true">◉</span> Monitor</a>
+      <a href="#people"><span aria-hidden="true">◎</span> People &amp; locations</a>
+      <a href="#care"><span aria-hidden="true">+</span> Care records</a>
+      <a href="#history"><span aria-hidden="true">≡</span> Event history</a>
+      <a href="#features"><span aria-hidden="true">⌘</span> Feature prediction</a>
+    </nav>
+    <div class="sidebar-foot"><a href="/docs">API documentation</a></div>
+  </aside>
+  <main>
+    <header class="topbar"><span>Workspace</span><span class="badge" id="service-status">Connecting</span></header>
+    <div class="workspace">
+      <section id="monitor" class="view">
+        <div class="page-heading"><div><h1>Fall monitor</h1><p>Analyze a recording and review detected fall events.</p></div></div>
+        <div class="stats">
+          <div><span>Frames processed</span><strong id="frame-count">—</strong></div>
+          <div><span>Windows scored</span><strong id="window-count">—</strong></div>
+          <div><span>Falls detected</span><strong id="event-count">—</strong></div>
+        </div>
+        <div class="monitor-grid">
+          <article class="card">
+            <div class="card-heading"><h2>Video source</h2><span class="badge" id="source-status">No video</span></div>
+            <div class="source-toolbar file-actions">
+              <label class="button secondary file-label">Choose video<input id="video-input" type="file" accept=".mp4,.avi,.mov,.mkv,.webm,.m4v,video/*"></label>
+              <button type="button" class="secondary" id="camera-button">Record webcam</button>
+              <a class="button secondary" id="download-recording" hidden>Save recording</a>
+              <button id="analyze-button" type="submit" form="analysis-form" disabled>Analyze video</button>
+            </div>
+            <div class="preview">
+              <video id="preview" controls playsinline hidden></video>
+              <div id="preview-empty"><span class="play-icon" aria-hidden="true">▶</span><strong>No video selected</strong><span>Upload a video or record with your webcam.</span></div>
+            </div>
+            <form id="analysis-form" class="controls">
+              <p id="file-name" class="muted file-name">Up to 100 MB</p>
+              <label>Detection method<select id="method"><option value="hybrid">Combined detection</option><option value="stage4">Stage 4 classifier</option><option value="rules">Pose rules</option></select></label>
+              <p class="status" id="analysis-status" role="status"></p>
+            </form>
+          </article>
+          <article class="card review">
+            <div class="card-heading"><h2>Detected events</h2><span id="review-count" class="badge warn" hidden></span></div>
+            <div id="detected-events" class="event-list"><p class="muted">Events will appear here after analysis.</p></div>
+          </article>
+        </div>
+      </section>
+      <section id="people" class="view" hidden>
+        <div class="page-heading"><div><h1>People &amp; locations</h1><p>Manage the records used to assign and review fall events.</p></div></div>
+        <div class="two-column">
+          <article class="card padded"><h2>Add location</h2>
+            <form id="location-form"><label>Name<input name="name" required maxlength="150"></label>
+              <label>Type<select name="location_type"><option value="home">Home</option><option value="nursing_home">Nursing home</option></select></label>
+              <label>Address <span class="muted">(optional)</span><input name="address"></label>
+              <button>Add location</button><p id="location-status" class="status" role="status"></p>
+            </form>
+            <h3>Locations</h3><ul id="location-list" class="record-list"></ul>
+          </article>
+          <article class="card padded"><h2>Add profile</h2>
+            <form id="profile-form"><label>Full name<input name="full_name" required maxlength="150"></label>
+              <label>Location<select id="profile-location" name="location_id" required></select></label>
+              <label>Age <span class="muted">(optional)</span><input name="age" type="number" min="0" max="120"></label>
+              <label>Emergency contact <span class="muted">(optional)</span><input name="emergency_contact_name"></label>
+              <label>Emergency phone <span class="muted">(optional)</span><input name="emergency_contact_phone" type="tel"></label>
+              <button>Add profile</button><p id="profile-status" class="status" role="status"></p>
+            </form>
+            <h3>Profiles</h3><ul id="profile-list" class="record-list"></ul>
+          </article>
+        </div>
+        <article class="card padded manual">
+          <h2>Optional face preview</h2>
+          <p class="muted">Compare a photo with an enrolled reference ZIP. This preview does not assign fall events to profiles.</p>
+          <form id="face-form" class="filter">
+            <label>Photo<input name="photo" type="file" accept="image/*" required></label>
+            <label>Reference ZIP<input name="references" type="file" accept=".zip,application/zip" required></label>
+            <button id="face-button" disabled>Preview faces</button>
+          </form>
+          <p id="face-status" class="status" role="status"></p>
+          <img id="face-image" class="face-image" alt="Photo annotated with face matches" hidden>
+        </article>
+      </section>
+      <section id="care" class="view" hidden>
+        <div class="page-heading"><div><h1>Care records</h1><p>Manage resident references and contacts, then review live camera alerts.</p></div></div>
+        <article class="card padded">
+          <label>Care location<select id="care-location"></select></label>
+          <button id="desktop-alerts" type="button" class="secondary">Enable desktop alerts</button>
+          <p id="desktop-alert-status" class="status" role="status"></p>
+          <p id="care-status" class="status" role="status"></p>
+          <h2>Live camera alerts</h2>
+          <div id="camera-events" class="record-list"></div>
+          <h3>Resident fall counts</h3>
+          <ul id="care-fall-counts" class="record-list"></ul>
+        </article>
+        <div class="two-column manual">
+          <article class="card padded">
+            <h2>Add a contact</h2>
+            <form id="contact-form">
+              <label>Role<select name="role" id="contact-role"><option value="nurse">Nurse</option><option value="family">Family</option></select></label>
+              <label id="family-resident" hidden>Resident<select id="contact-resident" name="person_id"></select></label>
+              <label>Name<input name="name" required maxlength="120"></label>
+              <label>Phone<input name="phone" type="tel" required maxlength="25"></label>
+              <label class="check"><input name="notify" type="checkbox"> Include in webhook notifications</label>
+              <button>Add contact</button><p id="contact-status" class="status" role="status"></p>
+            </form>
+            <ul id="care-contacts" class="record-list"></ul>
+          </article>
+          <article class="card padded">
+            <h2>Enroll resident faces</h2>
+            <form id="enrollment-form">
+              <label>Resident<select id="enrollment-resident" required></select></label>
+              <label>Reference photos<input id="resident-photos" name="photos" type="file" accept="image/*" multiple required></label>
+              <label class="check"><input type="checkbox" required> I have permission to use these 3–10 reference photos.</label>
+              <button>Save references</button>
+              <button id="remove-references" type="button" class="secondary">Remove references</button>
+              <p id="enrollment-status" class="status" role="status"></p>
+            </form>
+          </article>
+        </div>
+      </section>
+      <section id="history" class="view" hidden>
+        <div class="page-heading"><div><h1>Event history</h1><p>Review saved events and webhook delivery status.</p></div></div>
+        <article class="card padded">
+          <form id="history-form" class="filter"><label>Group by<select id="history-group"><option value="person">Person</option><option value="location">Location</option></select></label>
+            <label>Record<select id="history-record" required></select></label><button>Refresh history</button></form>
+          <p class="status" id="history-status" role="status"></p>
+          <div class="table-scroll"><table><caption class="sr-only">Saved event history</caption><thead><tr><th>Time</th><th>Person</th><th>Event</th><th>Score</th><th>Alert delivery</th></tr></thead><tbody id="history-results"></tbody></table></div>
+        </article>
+        <article class="card padded manual"><h2>Log a manual event</h2>
+          <form id="manual-form" class="filter"><label>Profile<select id="manual-profile" name="person_id" required></select></label>
+            <label>Event<select name="event_type"><option value="fall_detected">Fall detected</option><option value="no_fall">No fall</option><option value="unknown">Unknown</option></select></label>
+            <label>Notes<input name="notes"></label><button>Save event</button></form>
+          <p id="manual-status" class="status" role="status"></p>
+        </article>
+      </section>
+      <section id="features" class="view" hidden>
+        <div class="page-heading"><div><h1>Feature prediction</h1><p>Score a Stage 3 feature window with the trained classifier.</p></div></div>
+        <article class="card padded feature-card">
+          <form id="features-form"><label>Feature JSON<textarea id="feature-json" rows="12" required spellcheck="false" placeholder="Paste the 83 Stage 3 features as JSON"></textarea></label>
+            <label class="button secondary file-label">Load JSON file<input id="feature-file" type="file" accept="application/json,.json"></label>
+            <button>Score features</button>
+            <p class="status" id="features-status" role="status"></p>
+          </form>
+          <output id="feature-result" class="feature-result" hidden></output>
+        </article>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
