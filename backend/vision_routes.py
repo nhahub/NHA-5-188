@@ -9,15 +9,17 @@ from threading import Lock
 from uuid import uuid4
 from zipfile import BadZipFile, ZipFile
 
-from fastapi import APIRouter, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile
 from fastapi.responses import Response
 
+from .auth import Account, require_user
 from fall_detection.video import BASELINE, process
 
 router = APIRouter(tags=["Vision"])
 logger = logging.getLogger(__name__)
 analysis_lock = Lock()
 analysis_progress = {"frames": 0, "total": None}
+analysis_owner = None
 UPLOAD_DIR = Path(__file__).resolve().parents[1] / "artifacts" / "uploads"
 MAX_BYTES = 100 * 1024 * 1024
 VIDEO_TYPES = {".mp4", ".avi", ".mov", ".mkv", ".webm", ".m4v"}
@@ -79,7 +81,9 @@ def face_preview(photo: UploadFile, references: UploadFile):
 
 
 @router.get("/video/progress")
-def video_progress():
+def video_progress(user: Account = Depends(require_user)):
+    if analysis_owner != user.id:
+        return {"frames": 0, "total": None, "running": False}
     return {**analysis_progress, "running": analysis_lock.locked()}
 
 
@@ -89,7 +93,8 @@ def update_progress(frames, total):
 
 
 @router.post("/video/analyze")
-def analyze(request: Request, file: UploadFile, mode: str = "stage4"):
+def analyze(request: Request, file: UploadFile, mode: str = "stage4", user: Account = Depends(require_user)):
+    global analysis_owner
     if mode not in {"stage4", "hybrid", "rules"}:
         raise HTTPException(422, "Choose Stage 4, combined detection, or pose rules.")
     model = request.app.state.classifier if mode != "rules" else None
@@ -104,6 +109,7 @@ def analyze(request: Request, file: UploadFile, mode: str = "stage4"):
         raise HTTPException(413, "Video exceeds the 100 MB limit.")
     if not analysis_lock.acquire(blocking=False):
         raise HTTPException(409, "A video is already being analyzed. Try again when it finishes.")
+    analysis_owner = user.id
     update_progress(0, None)
     target = UPLOAD_DIR / f"{uuid4().hex}{extension}"
     try:

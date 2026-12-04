@@ -1,9 +1,20 @@
+import { setupPeople, photoData } from "./people.js";
+import { setupLive } from "./live.js";
+let account;
+try {
+  const response = await fetch("/auth/me");
+  if (!response.ok) throw new Error("Sign in required");
+  account = await response.json();
+} catch {
+  location.replace("./signin.html");
+  throw new Error("Sign in required");
+}
 import { setupCare } from "./care.js";
 
 const $ = (id) => document.getElementById(id);
 const state = { locations: [], profiles: [], file: null, report: null, camera: null, previewUrl: null };
 const labels = { fall_detected: "Fall detected", no_fall: "No fall", unknown: "Unknown", sent: "Delivered", pending: "Pending", not_required: "Not required" };
-const formatScore = (value) => value == null ? "—" : new Intl.NumberFormat(undefined, {style: "percent", maximumFractionDigits: 1}).format(value);
+const formatScore = (value) => value == null ? "â€”" : new Intl.NumberFormat(undefined, {style: "percent", maximumFractionDigits: 1}).format(value);
 const formatTime = (value) => new Date(/(?:Z|[+-]\d\d:\d\d)$/.test(value) ? value : value + "Z").toLocaleString();
 
 function element(tag, value, className) {
@@ -21,6 +32,7 @@ function status(id, message = "", error = false) {
 
 async function request(path, options) {
   const response = await fetch(path, options);
+  if (response.status === 401) { window.dispatchEvent(new Event("session-ended")); location.replace("./signin.html"); }
   if (!response.ok) {
     const data = await response.json().catch(() => null);
     const detail = data?.detail;
@@ -68,10 +80,13 @@ function fillSelect(select, records, name, prompt = "Choose a record") {
 }
 
 function renderRecords() {
+  fillSelect($("live-location"), state.locations, "name", "Choose a location");
+  if (state.locations.length === 1) $("live-location").value = state.locations[0].id;
+  people.render();
   $("location-list").replaceChildren(...state.locations.map(({id, name, location_type}) =>
-    element("li", name + " · " + (location_type === "home" ? "Home" : "Nursing home") + " · ID " + id)));
+    element("li", name + " Â· " + (location_type === "home" ? "Home" : "Nursing home") + " Â· ID " + id)));
   $("profile-list").replaceChildren(...state.profiles.map(({full_name, location_id}) =>
-    element("li", full_name + " · " + (state.locations.find(({id}) => id === location_id)?.name || "Unknown location"))));
+    element("li", full_name + " Â· " + (state.locations.find(({id}) => id === location_id)?.name || "Unknown location"))));
   if (!state.locations.length) $("location-list").append(element("li", "No locations yet.", "muted"));
   if (!state.profiles.length) $("profile-list").append(element("li", "No profiles yet.", "muted"));
   fillSelect($("profile-location"), state.locations, "name", "Choose a location");
@@ -79,13 +94,17 @@ function renderRecords() {
   fillHistoryRecords();
   updateCareChoices();
   for (const select of document.querySelectorAll(".event-profile:enabled")) {
-    fillSelect(select, state.profiles, "full_name", "Choose a profile");
+    const subject = state.profiles.find(p => p.id === state.elderId);
+    fillSelect(select, subject ? [subject] : state.profiles, "full_name", "Choose a profile");
+    if (subject) select.value = subject.id;
   }
 }
 
 async function loadRecords() {
   [state.locations, state.profiles] = await Promise.all([api("/locations"), api("/profiles")]);
   renderRecords();
+  state.loaded = true;
+  navigate();
 }
 
 function fillHistoryRecords() {
@@ -104,21 +123,23 @@ submit("location-form", "location-status", async (data, form) => {
 });
 
 submit("profile-form", "profile-status", async (data, form) => {
-  await post("/profiles", {
-    ...data, full_name: data.full_name.trim(), location_id: Number(data.location_id),
+  const profile = await post("/profiles", {
+    ...data, avatar_data: await photoData($("new-elder-photo").files[0]), full_name: data.full_name.trim(), location_id: Number(data.location_id),
     age: data.age ? Number(data.age) : null,
     emergency_contact_name: data.emergency_contact_name.trim() || null,
     emergency_contact_phone: data.emergency_contact_phone.trim() || null,
   });
   form.reset();
   status("profile-status", "Profile added.");
+  $("elder-dialog").close();
   await loadRecords();
+  location.hash = "elder/" + profile.id + "/analysis";
 });
 
 let faceUrl;
 submit("face-form", "face-status", async (_, form) => {
   $("face-image").hidden = true;
-  status("face-status", "Checking the reference photos…");
+  status("face-status", "Checking the reference photosâ€¦");
   const response = await request("/vision/face-preview", {method: "POST", body: new FormData(form)});
   if (faceUrl) URL.revokeObjectURL(faceUrl);
   faceUrl = URL.createObjectURL(await response.blob());
@@ -134,7 +155,7 @@ async function refreshHistory() {
   const group = $("history-group").value;
   const id = $("history-record").value;
   $("history-results").replaceChildren();
-  status("history-status", id ? "Loading events…" : "Choose a record to view its events.");
+  status("history-status", id ? "Loading eventsâ€¦" : "Choose a record to view its events.");
   if (!id) return;
   try {
     const events = await api("/history/" + group + "/" + id);
@@ -153,7 +174,7 @@ async function refreshHistory() {
       $("history-results").append(row);
     }
     const falls = events.filter(({event_type}) => event_type === "fall_detected").length;
-    status("history-status", events.length ? falls + (falls === 1 ? " fall" : " falls") + " · " + events.length + " total events" : "No saved events for this record.");
+    status("history-status", events.length ? falls + (falls === 1 ? " fall" : " falls") + " Â· " + events.length + " total events" : "No saved events for this record.");
   } catch (error) {
     if (generation === historyRequest) status("history-status", error.message, true);
   }
@@ -169,6 +190,7 @@ submit("manual-form", "manual-status", async (data, form) => {
   await post("/history/events", {...data, person_id: Number(data.person_id), source: "manual", notes: data.notes.trim() || null});
   status("manual-status", "Event saved.");
   form.reset();
+  $("manual-profile").value = state.elderId || "";
   $("history-group").value = "person";
   fillHistoryRecords();
   $("history-record").value = data.person_id;
@@ -286,12 +308,13 @@ window.addEventListener("pagehide", () => {
 
 submit("analysis-form", "analysis-status", async () => {
   if (!state.file) return;
+  state.analyzing = true;
   $("video-input").disabled = true;
   $("camera-button").disabled = true;
   state.report = null;
   renderAnalysis();
   $("source-status").textContent = "Analyzing";
-  $("analyze-button").textContent = "Analyzing…";
+  $("analyze-button").textContent = "Analyzingâ€¦";
   status("analysis-status", "Analyzing video. Longer clips may take several minutes.");
   const data = new FormData();
   data.append("file", state.file);
@@ -313,13 +336,14 @@ submit("analysis-form", "analysis-status", async () => {
     renderAnalysis();
     const usable = state.report.mode === "stage4" ? state.report.windows_scored : state.report.frames_with_pose;
     const seconds = state.report.processing_seconds;
-    const coverage = state.report.frames_with_pose + " of " + state.report.frames + " frames had usable pose data.";
+    const coverage = state.report.frames_with_pose + " of " + state.report.frames + " frames had usable pose data. " + (state.report.warnings || []).join(" ");
     const incomplete = state.report.mode === "stage4" && !usable
       ? "Stage 4 had no usable 30-frame windows. " : "No usable pose data was scored. ";
-    status("analysis-status", usable ? "Analysis complete. " + coverage + " Processed in " + seconds.toFixed(1) + " s." :
+    status("analysis-status", usable ? "Analysis finished. " + coverage + " Processed in " + seconds.toFixed(1) + " s." :
       incomplete + coverage, !usable);
   } finally {
     analyzing = false;
+    state.analyzing = false;
     clearInterval(pollProgress);
     $("video-input").disabled = false;
     $("camera-button").disabled = false;
@@ -330,9 +354,9 @@ submit("analysis-form", "analysis-status", async () => {
 
 function renderAnalysis() {
   const report = state.report;
-  $("frame-count").textContent = report?.frames ?? "—";
-  $("window-count").textContent = report?.windows_scored ?? "—";
-  $("event-count").textContent = report?.events.length ?? "—";
+  $("frame-count").textContent = report?.frames ?? "â€”";
+  $("window-count").textContent = report?.windows_scored ?? "â€”";
+  $("event-count").textContent = report?.events.length ?? "â€”";
   const list = $("detected-events");
   list.replaceChildren();
   const detected = report?.events.map((event) => ({...event, review: false})) || [];
@@ -352,7 +376,7 @@ function renderAnalysis() {
   [...detected, ...candidates].sort((a, b) => a.seconds - b.seconds).forEach((event) => {
     const entry = element("article", undefined, "event-item");
     const meta = element("div", undefined, "event-meta");
-    meta.append(element("strong", event.review ? "Possible fall · Review" : "Fall detected"),
+    meta.append(element("strong", event.review ? "Possible fall Â· Review" : "Fall detected"),
       element("span", "Track " + event.track_id, "badge"));
     if (event.fall_score != null) meta.append(element("span", formatScore(event.fall_score) + " score", "badge"));
     if (event.fallen_score != null) meta.append(element("span", formatScore(event.fallen_score) + " fallen-posture score", "badge"));
@@ -364,7 +388,10 @@ function renderAnalysis() {
     });
     const select = element("select", undefined, "event-profile");
     const label = element("label", "Assign to profile");
-    fillSelect(select, state.profiles, "full_name", "Choose a profile");
+    const subject = state.profiles.find(p => p.id === state.elderId);
+    fillSelect(select, subject ? [subject] : state.profiles, "full_name", "Choose a profile");
+    if (subject) select.value = subject.id;
+    label.textContent = subject ? "Confirm this tracked person is " + subject.full_name : "Assign to profile";
     label.append(select);
     const save = element("button", event.review ? "Confirm fall and save" : "Save to history");
     save.type = "button";
@@ -423,28 +450,36 @@ submit("features-form", "features-status", async () => {
   }
   if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("Enter a JSON object with named features.");
   const result = await post("/predict", {features: data.features || data});
-  $("feature-result").textContent = result.prediction + " · Fall score " + formatScore(result.fall_score)
-    + " · Threshold " + formatScore(result.threshold) + " · " + result.model_version
-    + (result.fallen_score == null ? "" : " · Fallen-posture score " + formatScore(result.fallen_score));
+  $("feature-result").textContent = result.prediction + " Â· Fall score " + formatScore(result.fall_score)
+    + " Â· Threshold " + formatScore(result.threshold) + " Â· " + result.model_version
+    + (result.fallen_score == null ? "" : " Â· Fallen-posture score " + formatScore(result.fallen_score));
   $("feature-result").hidden = false;
 });
 
 const updateCareChoices = setupCare({$, state, api, post, submit, status, fillSelect, element, formatTime, labels});
 
+const people = setupPeople({$, state, account, api, status, element, fillSelect, loadRecords, showVideo, renderAnalysis, refreshHistory, fillHistoryRecords});
+let lastRoute = "";
 function navigate() {
+  if (!state.loaded) return;
   const requested = location.hash.slice(1);
-  const active = ["monitor", "people", "care", "history", "features"].includes(requested) ? requested : "monitor";
-  for (const section of document.querySelectorAll(".view")) section.hidden = section.id !== active;
-  for (const link of document.querySelectorAll("nav a")) {
-    if (link.hash === "#" + active) link.setAttribute("aria-current", "page");
+  if ((state.analyzing || state.camera) && requested !== lastRoute) {
+    history.replaceState(null, "", "#" + lastRoute);
+    status("analysis-status", "Finish the current analysis or stop recording before leaving this elder's space.", true);
+    return;
+  }
+  const active = people.route(requested);
+  lastRoute = location.hash.slice(1);
+  for (const section of document.querySelectorAll(".workspace > .view")) section.hidden = section.id !== active;
+  for (const link of document.querySelectorAll(".sidebar nav a")) {
+    if (link.hash === "#" + active || (active === "elder" && link.hash === "#overview")) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
-  if (active === "history") refreshHistory();
   if (active === "care") updateCareChoices();
 }
 window.addEventListener("hashchange", navigate);
 navigate();
-loadRecords().catch((error) => status("location-status", error.message, true));
+loadRecords().catch((error) => { $("overview").hidden = false; status("directory-status", error.message, true); });
 api("/health").then(({model_loaded, video_analysis_available, face_preview_available}) => {
   const service = $("service-status");
   service.textContent = model_loaded && video_analysis_available ? "Ready"
@@ -461,3 +496,21 @@ api("/health").then(({model_loaded, video_analysis_available, face_preview_avail
   $("service-status").textContent = "API unavailable";
   $("service-status").classList.add("warn");
 });
+
+$("account-label").textContent = account.name + " · " + (account.role === "guardian" ? "Guardian" : "Nursing home");
+$("overview-title").textContent = account.role === "guardian" ? "My elders" : "Resident dashboard";
+document.querySelector('nav a[href="#overview"]').textContent = account.role === "guardian" ? "My elders" : "Residents";
+$("overview-description").textContent = "A personal space for everyone in your care.";
+const locationType = document.querySelector('[name="location_type"]');
+locationType.value = account.role === "guardian" ? "home" : "nursing_home";
+for (const option of locationType.options) option.disabled = option.value !== locationType.value;
+if (account.role === "guardian") {
+  $("contact-role").value = "family";
+  $("contact-role").dispatchEvent(new Event("change"));
+}
+setupLive({$, status});
+$("signout").onclick = async () => {
+  window.dispatchEvent(new Event("session-ended"));
+  try { await post("/auth/signout", {}); location.replace("./signin.html"); }
+  catch (error) { alert(error.message); }
+};

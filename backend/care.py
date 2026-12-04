@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 from sqlmodel import Session, func, select
 from typing import Literal
 
+from .auth import Account, require_user, check_location, check_profile
 from .database import get_session
 from .models import CameraFall, CareContact, ElderlyProfile, FallEvent, FamilyFollowup, Location, ResidentFace
 
@@ -21,7 +22,8 @@ class ContactInput(BaseModel):
 
 
 @router.post("/care/contacts", status_code=201)
-def add_contact(data: ContactInput, session: Session = Depends(get_session)):
+def add_contact(data: ContactInput, session: Session = Depends(get_session), user: Account = Depends(require_user)):
+    check_location(session, user, data.location_id)
     if session.get(Location, data.location_id) is None:
         raise HTTPException(404, "Location not found.")
     if data.role == "family":
@@ -38,21 +40,24 @@ def add_contact(data: ContactInput, session: Session = Depends(get_session)):
 
 
 @router.get("/care/locations/{location_id}/contacts")
-def location_contacts(location_id: int, session: Session = Depends(get_session)):
+def location_contacts(location_id: int, session: Session = Depends(get_session), user: Account = Depends(require_user)):
+    check_location(session, user, location_id)
     return session.exec(select(CareContact).where(CareContact.location_id == location_id)).all()
 
 
 @router.delete("/care/contacts/{contact_id}", status_code=204)
-def remove_contact(contact_id: int, session: Session = Depends(get_session)):
+def remove_contact(contact_id: int, session: Session = Depends(get_session), user: Account = Depends(require_user)):
     contact = session.get(CareContact, contact_id)
     if contact is None:
         raise HTTPException(404, "Contact not found.")
+    check_location(session, user, contact.location_id)
     session.delete(contact)
     session.commit()
 
 
 @router.put("/care/profiles/{person_id}/faces")
-def enroll_faces(person_id: int, photos: list[UploadFile] = File(), session: Session = Depends(get_session)):
+def enroll_faces(person_id: int, photos: list[UploadFile] = File(), session: Session = Depends(get_session), user: Account = Depends(require_user)):
+    check_profile(session, user, person_id)
     if session.get(ElderlyProfile, person_id) is None:
         raise HTTPException(404, "Resident not found.")
     if not 3 <= len(photos) <= 10:
@@ -94,14 +99,16 @@ def enroll_faces(person_id: int, photos: list[UploadFile] = File(), session: Ses
 
 
 @router.delete("/care/profiles/{person_id}/faces", status_code=204)
-def delete_faces(person_id: int, session: Session = Depends(get_session)):
+def delete_faces(person_id: int, session: Session = Depends(get_session), user: Account = Depends(require_user)):
+    check_profile(session, user, person_id)
     for row in session.exec(select(ResidentFace).where(ResidentFace.person_id == person_id)):
         session.delete(row)
     session.commit()
 
 
 @router.get("/care/locations/{location_id}/camera-events")
-def camera_events(location_id: int, session: Session = Depends(get_session)):
+def camera_events(location_id: int, session: Session = Depends(get_session), user: Account = Depends(require_user)):
+    check_location(session, user, location_id)
     statement = select(CameraFall, FamilyFollowup.alert_status).outerjoin(
         FamilyFollowup, FamilyFollowup.camera_event_id == CameraFall.id
     ).where(CameraFall.location_id == location_id).order_by(
@@ -112,7 +119,8 @@ def camera_events(location_id: int, session: Session = Depends(get_session)):
 
 
 @router.get("/care/locations/{location_id}/fall-counts")
-def resident_fall_counts(location_id: int, session: Session = Depends(get_session)):
+def resident_fall_counts(location_id: int, session: Session = Depends(get_session), user: Account = Depends(require_user)):
+    check_location(session, user, location_id)
     counts = {}
     for event in (FallEvent, CameraFall):
         statement = select(event.person_id, func.count()).where(
@@ -129,11 +137,12 @@ class Assignment(BaseModel):
 
 
 @router.put("/care/camera-events/{event_id}/resident")
-def assign_resident(event_id: int, data: Assignment, session: Session = Depends(get_session)):
+def assign_resident(event_id: int, data: Assignment, session: Session = Depends(get_session), user: Account = Depends(require_user)):
     event = session.get(CameraFall, event_id)
     profile = session.get(ElderlyProfile, data.person_id)
     if event is None or profile is None or event.location_id != profile.location_id:
         raise HTTPException(404, "Choose a resident at the event location.")
+    check_location(session, user, event.location_id)
     if event.person_id is not None and event.person_id != data.person_id:
         raise HTTPException(409, "This fall was already assigned to a resident.")
     if event.person_id == data.person_id:
