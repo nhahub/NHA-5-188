@@ -11,9 +11,10 @@ from starlette.concurrency import run_in_threadpool
 from sqlmodel import Session
 
 from . import database
-from .auth import require_user, check_location
+from .auth import require_user, check_profile
 from .models import CameraFall
 from .vision_routes import vision_available
+from .care import Assignment, assign_resident
 from fall_detection.episodes import FallMonitor, Pose
 
 router = APIRouter()
@@ -59,8 +60,8 @@ class LiveDetector:
                 "width": frame.shape[1], "height": frame.shape[0], "method": "pose-rules-v1"}
 
 
-@router.websocket("/live/{location_id}")
-async def live(websocket: WebSocket, location_id: int):
+@router.websocket("/profiles/{person_id}/live")
+async def live(websocket: WebSocket, person_id: int):
     origin = websocket.headers.get("origin")
     expected = ("https" if websocket.url.scheme == "wss" else "http") + "://" + websocket.headers.get("host", "")
     if origin != expected:
@@ -69,7 +70,8 @@ async def live(websocket: WebSocket, location_id: int):
     try:
         with Session(database.engine) as session:
             user = require_user(websocket, session)
-            check_location(session, user, location_id)
+            profile = check_profile(session, user, person_id)
+            location_id = profile.location_id
             account_id = user.id
     except HTTPException:
         await websocket.close(code=1008)
@@ -93,16 +95,17 @@ async def live(websocket: WebSocket, location_id: int):
                 raise ValueError("Frame exceeds the size limit.")
             with Session(database.engine) as session:
                 user = require_user(websocket, session)
-                check_location(session, user, location_id)
+                check_profile(session, user, person_id)
             started = monotonic()
             result = await run_in_threadpool(detector.process, json.loads(raw))
             result["processing_ms"] = round((monotonic() - started) * 1000)
             result["event_ids"] = []
             with Session(database.engine) as session:
                 for track in result["falls"]:
-                    event = CameraFall(location_id=location_id, notes=f"Browser webcam · track {track} · pose rules; confirm resident")
+                    event = CameraFall(location_id=location_id, notes=f"Browser webcam · track {track} · pose rules; profile camera")
                     session.add(event)
                     session.flush()
+                    assign_resident(event.id, Assignment(person_id=person_id), session, user)
                     result["event_ids"].append(event.id)
                 session.commit()
             await websocket.send_json(result)

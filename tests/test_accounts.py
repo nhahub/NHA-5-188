@@ -79,25 +79,40 @@ class AccountsTests(unittest.TestCase):
         self.assertEqual(self.client.post("/auth/signup", json={"email": "A@example.com", "password": "test-password-123", "name": "X", "role": "guardian"}).status_code, 409)
         self.assertEqual(self.client.post("/auth/signout", headers={"Origin": "https://other.example"}).status_code, 403)
 
-    def test_live_saves_unassigned_alert_and_rejects_other_location(self):
+    def test_live_saves_profile_alert_and_rejects_other_profile(self):
         location_id = self.signup()
+        person_id = self.client.post("/profiles", json={"location_id": location_id, "full_name": "Resident A"}).json()["id"]
+        other_id = self.client.post("/profiles", json={"location_id": location_id, "full_name": "Resident B"}).json()["id"]
+        self.client.post("/care/contacts", json={"location_id": location_id, "person_id": person_id, "role": "family", "name": "Family", "phone": "123456789", "notify": True})
         class Detector:
             def process(self, packet):
                 return {"tracks": [], "falls": [7], "slow": False}
         with patch("backend.live.database.engine", self.engine), patch("backend.live.vision_available", return_value=True), patch("backend.live.LiveDetector", Detector):
-            with self.client.websocket_connect(f"/live/{location_id}", headers={"origin": "http://testserver"}) as socket:
+            with self.client.websocket_connect(f"/profiles/{person_id}/live", headers={"origin": "http://testserver"}) as socket:
                 self.assertTrue(socket.receive_json()["ready"])
                 socket.send_json({"image": "dummy", "timestamp": 1})
                 self.assertEqual(len(socket.receive_json()["event_ids"]), 1)
             from starlette.websockets import WebSocketDisconnect
             with self.assertRaises(WebSocketDisconnect):
-                with self.client.websocket_connect("/live/999", headers={"origin": "http://testserver"}):
+                with self.client.websocket_connect("/profiles/999/live", headers={"origin": "http://testserver"}):
                     pass
         with Session(self.engine) as session:
             event = session.exec(select(CameraFall)).one()
             self.assertEqual(event.location_id, location_id)
-            self.assertIsNone(event.person_id)
+            self.assertEqual(event.person_id, person_id)
             self.assertEqual(event.alert_status, "pending")
+            from backend.models import FamilyFollowup
+            followup = session.exec(select(FamilyFollowup)).one()
+            self.assertEqual(followup.person_id, person_id)
+            self.assertEqual(followup.camera_event_id, event.id)
+        self.assertEqual(len(self.client.get(f"/history/person/{person_id}").json()), 1)
+        self.assertEqual(self.client.get(f"/history/person/{other_id}").json(), [])
+        self.client.post("/auth/signout")
+        self.signup("other@example.com")
+        with patch("backend.live.database.engine", self.engine):
+            with self.assertRaises(WebSocketDisconnect):
+                with self.client.websocket_connect(f"/profiles/{person_id}/live", headers={"origin": "http://testserver"}):
+                    pass
 
 
 if __name__ == "__main__":

@@ -24,6 +24,9 @@ export function setupPeople({$, state, account, api, status, element, fillSelect
   $("history-form").hidden = true;
   $("manual-profile").closest("label").hidden = true;
   monitor.hidden = historyPanel.hidden = false;
+  $("live").classList.remove("view");
+  $("elder-live-slot").append($("live"));
+  $("live").hidden = false;
   let photoVersion = 0, previewGeneration = 0;
   const initials = name => name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase();
 
@@ -100,6 +103,8 @@ export function setupPeople({$, state, account, api, status, element, fillSelect
       if (state.elderId) sessions.set(state.elderId, {file: state.file, report: state.report, recorded: !$("download-recording").hidden, message: $("analysis-status").textContent});
       $("preview").pause();
       const saved = sessions.get(profile.id);
+      $("live-events").replaceChildren();
+      status("live-status", "Camera is off. Frames are processed on your server and are not saved.");
       state.elderId = profile.id;
       state.file = null; state.report = null;
       if (state.previewUrl) URL.revokeObjectURL(state.previewUrl);
@@ -121,26 +126,30 @@ export function setupPeople({$, state, account, api, status, element, fillSelect
     $("elder-contact").textContent = profile.emergency_contact_name ? "Emergency contact: " + profile.emergency_contact_name + (profile.emergency_contact_phone ? " · " + profile.emergency_contact_phone : "") : "No emergency contact added";
     $("elder-back").hidden = account.role === "guardian" && state.profiles.length === 1;
     $("elder-analysis-tab").href = "#elder/" + profile.id + "/analysis";
+    $("elder-live-tab").href = "#elder/" + profile.id + "/live";
+    $("live-profile-description").textContent = "Live monitoring for " + profile.full_name + ". Keep only this person in view. Detected falls are saved to their fall history.";
     $("elder-history-tab").href = "#elder/" + profile.id + "/history";
     $("history-group").value = "person"; fillHistoryRecords(); $("history-record").value = profile.id;
     fillSelect($("manual-profile"), [profile], "full_name"); $("manual-profile").value = profile.id;
   }
 
   function route(requested) {
-    let match = /^elder\/(\d+)\/(analysis|history)$/.exec(requested);
+    let match = /^elder\/(\d+)\/(analysis|live|history)$/.exec(requested);
     if (["", "overview", "monitor", "history"].includes(requested) && account.role === "guardian" && state.profiles.length === 1) {
       const tab = requested === "history" ? "history" : "analysis";
       const next = "elder/" + state.profiles[0].id + "/" + tab;
-      window.history.replaceState(null, "", "#" + next); match = /^elder\/(\d+)\/(analysis|history)$/.exec(next);
+      window.history.replaceState(null, "", "#" + next); match = /^elder\/(\d+)\/(analysis|live|history)$/.exec(next);
     }
     if (match) {
       const profile = state.profiles.find(p => p.id === Number(match[1]));
       if (profile) {
         selectElder(profile);
         const history = match[2] === "history";
-        $("elder-analysis-slot").hidden = history; $("elder-history-slot").hidden = !history;
-        $("elder-analysis-tab").setAttribute("aria-current", history ? "false" : "page");
-        $("elder-history-tab").setAttribute("aria-current", history ? "page" : "false");
+        for (const tab of ["analysis", "live", "history"]) {
+          $("elder-" + tab + "-slot").hidden = match[2] !== tab;
+          $("elder-" + tab + "-tab").setAttribute("aria-current", match[2] === tab ? "page" : "false");
+        }
+        if (match[2] === "live") $("preview").pause();
         if (history) { $("preview").pause(); refreshHistory(); }
         return "elder";
       }
@@ -148,7 +157,7 @@ export function setupPeople({$, state, account, api, status, element, fillSelect
       window.history.replaceState(null, "", "#overview");
     }
     $("preview").pause();
-    return ["live", "people", "care", "features"].includes(requested) ? requested : "overview";
+    return ["people", "care", "features"].includes(requested) ? requested : "overview";
   }
   return {render, route};
 }

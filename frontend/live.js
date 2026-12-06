@@ -1,4 +1,4 @@
-export function setupLive({$, status}) {
+export function setupLive({$, state, status}) {
   let stream, socket, timer, watchdog, running = false, generation = 0;
   const capture = document.createElement("canvas");
   const video = $("live-video"), overlay = $("live-overlay");
@@ -8,7 +8,7 @@ export function setupLive({$, status}) {
     stream?.getTracks().forEach(track => track.stop()); stream = null;
     video.srcObject = null;
     overlay.getContext("2d").clearRect(0, 0, overlay.width, overlay.height);
-    $("live-start").disabled = false; $("live-stop").disabled = true; $("live-location").disabled = false;
+    $("live-start").disabled = false; $("live-stop").disabled = true;
     status("live-status", message, error);
   }
   function send() {
@@ -21,10 +21,12 @@ export function setupLive({$, status}) {
     watchdog = setTimeout(() => stop("The detector stopped responding. Restart monitoring.", true), 30000);
   }
   $("live-start").onclick = async () => {
-    const locationId = $("live-location").value;
-    if (!locationId) { status("live-status", "Choose a camera location first.", true); return; }
+    const profile = state.profiles.find(person => person.id === state.elderId);
+    if (!profile || location.hash !== "#elder/" + profile.id + "/live") {
+      status("live-status", "Open a profile to start its live camera.", true); return;
+    }
     const current = ++generation;
-    $("live-start").disabled = true; $("live-stop").disabled = false; $("live-location").disabled = true;
+    $("live-start").disabled = true; $("live-stop").disabled = false;
     try {
       status("live-status", "Requesting camera access…");
       if (!navigator.mediaDevices?.getUserMedia) throw new Error("Camera access requires localhost or HTTPS.");
@@ -35,9 +37,10 @@ export function setupLive({$, status}) {
       stream.getVideoTracks()[0].onended = () => stop("Camera disconnected.", true);
       running = true;
       status("live-status", "Loading live pose detector…");
-      socket = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/live/" + locationId);
+      socket = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/profiles/" + profile.id + "/live");
       watchdog = setTimeout(() => stop("Detector startup timed out. Check local pose weights.", true), 120000);
       socket.onmessage = ({data}) => {
+        if (current !== generation) return;
         clearTimeout(watchdog);
         const result = JSON.parse(data);
         if (result.error) { stop(result.error, true); return; }
@@ -52,7 +55,7 @@ export function setupLive({$, status}) {
         status("live-status", (result.slow ? "Slow monitoring — falls may be missed. " : "Monitoring · ") + result.tracks.length + " person(s) tracked · " + result.processing_ms + " ms per frame", result.slow);
         if (result.falls.length) {
           const alert = document.createElement("p"); alert.className = "status error";
-          alert.textContent = "Fall detected at " + new Date().toLocaleTimeString() + ". Open Care records to confirm the resident. Alert queued.";
+          alert.textContent = "Fall detected at " + new Date().toLocaleTimeString() + " for " + profile.full_name + ". Saved to their fall history. Alert queued.";
           $("live-events").prepend(alert);
           while ($("live-events").children.length > 20) $("live-events").lastChild.remove();
         }
@@ -65,6 +68,6 @@ export function setupLive({$, status}) {
   $("live-stop").onclick = () => stop();
   window.addEventListener("pagehide", () => stop());
   window.addEventListener("session-ended", () => stop());
-  window.addEventListener("hashchange", () => { if (location.hash !== "#live") stop(); });
+  window.addEventListener("hashchange", () => stop());
   document.addEventListener("visibilitychange", () => { if (document.hidden && running) stop("Monitoring stopped because the page was hidden. Restart when ready."); });
 }

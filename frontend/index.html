@@ -12,7 +12,6 @@
     <a class="brand" href="#overview"><span class="brand-mark" aria-hidden="true">+</span><span>Rafiq<small>A little closer. A little safer.</small></span></a>
     <nav aria-label="Workspace">
       <a href="#overview">My elders</a>
-      <a href="#live">Live webcam</a>
       <a href="#monitor"><span aria-hidden="true">◉</span> Monitor</a>
       <a href="#people"><span aria-hidden="true">◎</span> Locations &amp; settings</a>
       <a href="#care"><span aria-hidden="true">+</span> Care records</a>
@@ -38,13 +37,12 @@
           <label class="button secondary file-label">Change photo<input id="elder-photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
         </article>
         <p id="elder-status" class="status" role="status"></p>
-        <nav class="elder-tabs" aria-label="Elder workspace"><a id="elder-analysis-tab" href="#">Video analysis</a><a id="elder-history-tab" href="#">Fall history</a></nav>
-        <div id="elder-analysis-slot"></div><div id="elder-history-slot"></div>
+        <nav class="elder-tabs" aria-label="Elder workspace"><a id="elder-analysis-tab" href="#">Upload video</a><a id="elder-live-tab" href="#">Live camera</a><a id="elder-history-tab" href="#">Fall history</a></nav>
+        <div id="elder-analysis-slot"></div><div id="elder-live-slot" hidden></div><div id="elder-history-slot"></div>
       </section>
       <section id="live" class="view" hidden>
-        <div class="page-heading"><div><h1>Live webcam</h1><p>Continuous pose-based monitoring while this page stays open. Review detected falls in Care records.</p></div></div>
+        <div class="page-heading"><div><h2>Live camera</h2><p id="live-profile-description">Monitor this profile while this page stays open.</p></div></div>
         <article class="card padded">
-          <label>Camera location<select id="live-location" required></select></label>
           <div class="file-actions"><button id="live-start" type="button">Start live monitoring</button><button id="live-stop" type="button" class="secondary" disabled>Stop camera</button></div>
           <p id="live-status" role="status" class="status">Camera is off. Frames are processed on your server and are not saved.</p>
           <div class="live-preview"><video id="live-video" autoplay muted playsinline></video><canvas id="live-overlay"></canvas></div>
@@ -63,7 +61,7 @@
           <article class="card">
             <div class="card-heading"><h2>Video source</h2><span class="badge" id="source-status">No video</span></div>
             <div class="source-toolbar file-actions">
-              <label class="button secondary file-label">Choose video<input id="video-input" type="file" accept=".mp4,.avi,.mov,.mkv,.webm,.m4v,video/*"></label>
+              <label class="button secondary file-label">Upload video<input id="video-input" type="file" accept=".mp4,.avi,.mov,.mkv,.webm,.m4v,video/*"></label>
               <button type="button" class="secondary" id="camera-button">Record webcam</button>
               <a class="button secondary" id="download-recording" hidden>Save recording</a>
               <button id="analyze-button" type="submit" form="analysis-form" disabled>Analyze video</button>

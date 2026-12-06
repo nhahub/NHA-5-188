@@ -80,8 +80,6 @@ function fillSelect(select, records, name, prompt = "Choose a record") {
 }
 
 function renderRecords() {
-  fillSelect($("live-location"), state.locations, "name", "Choose a location");
-  if (state.locations.length === 1) $("live-location").value = state.locations[0].id;
   people.render();
   $("location-list").replaceChildren(...state.locations.map(({id, name, location_type}) =>
     element("li", name + " Â· " + (location_type === "home" ? "Home" : "Nursing home") + " Â· ID " + id)));
@@ -508,7 +506,7 @@ if (account.role === "guardian") {
   $("contact-role").value = "family";
   $("contact-role").dispatchEvent(new Event("change"));
 }
-setupLive({$, status});
+setupLive({$, state, status});
 $("signout").onclick = async () => {
   window.dispatchEvent(new Event("session-ended"));
   try { await post("/auth/signout", {}); location.replace("./signin.html"); }
