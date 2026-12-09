@@ -1,0 +1,7 @@
+partition,is_partial_window,windows,positives
+test,False,140,15
+test,True,5,0
+train,False,365,34
+train,True,18,0
+validation,False,136,12
+validation,True,8,0

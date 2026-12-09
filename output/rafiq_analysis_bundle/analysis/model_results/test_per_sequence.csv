@@ -1,0 +1,15 @@
+sequence_id,windows,positive_windows,detected_positive_windows,false_positives,false_negatives
+adl-08,11,0,0,0,0
+adl-11,19,0,0,0,0
+adl-15,17,0,0,0,0
+adl-19,14,0,0,0,0
+adl-21,14,0,0,0,0
+adl-23,11,0,0,0,0
+adl-29,8,0,0,0,0
+adl-39,16,0,0,0,0
+fall-04,3,2,2,0,0
+fall-07,9,2,2,0,0
+fall-09,12,3,2,0,1
+fall-14,4,3,1,0,2
+fall-18,3,3,1,0,2
+fall-25,4,2,1,0,1
