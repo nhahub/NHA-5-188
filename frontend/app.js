@@ -1,4 +1,4 @@
-import { setupCare } from "./care.js";
+import { setupCare } from "./care.js?v=3";
 
 const $ = (id) => document.getElementById(id);
 const state = { locations: [], profiles: [], file: null, report: null, camera: null, previewUrl: null };
@@ -70,11 +70,17 @@ function fillSelect(select, records, name, prompt = "Choose a record") {
 function renderRecords() {
   $("location-list").replaceChildren(...state.locations.map(({id, name, location_type}) =>
     element("li", name + " · " + (location_type === "home" ? "Home" : "Nursing home") + " · ID " + id)));
-  $("profile-list").replaceChildren(...state.profiles.map(({full_name, location_id}) =>
-    element("li", full_name + " · " + (state.locations.find(({id}) => id === location_id)?.name || "Unknown location"))));
+  $("profile-list").replaceChildren(...state.profiles.map(profile => {
+    const row = element("li");
+    const link = element("a", profile.full_name);
+    link.href = "#resident?resident=" + profile.id + "&location=" + profile.location_id;
+    row.append(link, " - " + (state.locations.find(loc => loc.id === profile.location_id)?.name || "") + (profile.age != null ? " - Age " + profile.age : ""));
+    return row;
+  }));
   if (!state.locations.length) $("location-list").append(element("li", "No locations yet.", "muted"));
   if (!state.profiles.length) $("profile-list").append(element("li", "No profiles yet.", "muted"));
   fillSelect($("profile-location"), state.locations, "name", "Choose a location");
+  $("profile-location").value = sessionStorage.getItem("workspace-location") || "";
   fillSelect($("manual-profile"), state.profiles, "full_name", "Choose a profile");
   fillHistoryRecords();
   updateCareChoices();
@@ -84,7 +90,14 @@ function renderRecords() {
 }
 
 async function loadRecords() {
-  [state.locations, state.profiles] = await Promise.all([api("/locations"), api("/profiles")]);
+  const [locations, profiles] = await Promise.all([api("/locations"), api("/profiles")]);
+  const setting = sessionStorage.getItem("care-setting");
+  const workspaceId = sessionStorage.getItem("workspace-location");
+  state.locations = locations.filter(loc => loc.location_type === setting && String(loc.id) === workspaceId);
+  state.profiles = profiles.filter(p => state.locations.some(loc => loc.id === p.location_id));
+  const type = $("location-form").elements.location_type;
+  type.value = setting || "home";
+  for (const option of type.options) option.disabled = option.value !== type.value;
   renderRecords();
 }
 
@@ -103,17 +116,38 @@ submit("location-form", "location-status", async (data, form) => {
   await loadRecords();
 });
 
+async function readProfilePhoto(file) {
+  if (!file || !file.size) return null;
+  if (file.size > 500 * 1024 || !["image/png", "image/jpeg", "image/webp"].includes(file.type)) throw Error("Choose a PNG, JPEG or WebP photo under 500 KB.");
+  return new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = () => reject(Error("Could not read the photo.")); reader.readAsDataURL(file); });
+}
 submit("profile-form", "profile-status", async (data, form) => {
+  const photo = await readProfilePhoto(form.elements.photo.files[0]);
+  if (photo) {
+    const schema = await api("/openapi.json");
+    if (!schema.components?.schemas?.ProfileCreate?.properties?.face_image_path) throw Error("Restart the RAFIQ server to enable profile photos, then try again.");
+  }
   await post("/profiles", {
-    ...data, full_name: data.full_name.trim(), location_id: Number(data.location_id),
+    face_image_path: photo, full_name: data.full_name.trim(), location_id: Number(data.location_id),
     age: data.age ? Number(data.age) : null,
     emergency_contact_name: data.emergency_contact_name.trim() || null,
     emergency_contact_phone: data.emergency_contact_phone.trim() || null,
   });
   form.reset();
-  status("profile-status", "Profile added.");
+  status("profile-status", "Resident added.");
   await loadRecords();
+  $("resident-add").open = false;
 });
+
+for (const name of ["residents", "contacts"]) {
+  $(name + "-tab").addEventListener("click", () => {
+    for (const tab of ["residents", "contacts"]) {
+      const active = tab === name;
+      $(tab + "-tab").setAttribute("aria-selected", String(active));
+      $(tab + "-panel").hidden = !active;
+    }
+  });
+}
 
 let faceUrl;
 submit("face-form", "face-status", async (_, form) => {
@@ -433,7 +467,16 @@ const updateCareChoices = setupCare({$, state, api, post, submit, status, fillSe
 
 function navigate() {
   const requested = location.hash.slice(1);
-  const active = ["monitor", "people", "care", "history", "features"].includes(requested) ? requested : "monitor";
+  const page = requested.split("?")[0];
+  const active = ["monitor", "people", "care", "history", "features", "resident"].includes(page) ? page : "monitor";
+  if (active === "resident") {
+    const params = new URLSearchParams(requested.split("?")[1] || "");
+    const person = state.profiles.find(profile => String(profile.id) === params.get("resident") && String(profile.location_id) === params.get("location"));
+    if (person) {
+      const url = "./medical.html?resident=" + person.id + "&location=" + person.location_id + "&embedded=1";
+      if ($("resident-frame").getAttribute("src") !== url) $("resident-frame").setAttribute("src", url);
+    }
+  }
   for (const section of document.querySelectorAll(".view")) section.hidden = section.id !== active;
   for (const link of document.querySelectorAll("nav a")) {
     if (link.hash === "#" + active) link.setAttribute("aria-current", "page");
@@ -442,9 +485,75 @@ function navigate() {
   if (active === "history") refreshHistory();
   if (active === "care") updateCareChoices();
 }
+let chosenSetting = "";
+let existingLocations = [];
+function showEntrance() {
+  document.body.classList.add("locked");
+  $("entrance").hidden = false;
+  $("choose-setting").hidden = false;
+  $("setup-setting").hidden = true;
+}
+async function enterWorkspace(id) {
+  sessionStorage.setItem("care-setting", chosenSetting);
+  sessionStorage.setItem("workspace-location", id);
+  const selected = existingLocations.find(item => String(item.id) === String(id));
+  $("workspace-name").textContent = selected?.name || "Workspace";
+  if (!location.hash || !["#monitor", "#people", "#care", "#history", "#features", "#resident"].includes(location.hash.split("?")[0])) location.hash = "people";
+  await loadRecords();
+  navigate();
+  if (!state.locations.some(item => String(item.id) === String(id))) throw Error("This workspace is unavailable. Please select your location again.");
+  $("profile-location").value = id;
+  document.body.classList.remove("locked");
+  $("entrance").hidden = true;
+}
+document.querySelectorAll("[data-setting]").forEach(button => button.addEventListener("click", async () => {
+  chosenSetting = button.dataset.setting;
+  $("choose-setting").hidden = true;
+  $("setup-setting").hidden = false;
+  $("setup-title").textContent = chosenSetting === "nursing_home" ? "Set up your nursing home." : "Set up your home.";
+  try {
+    existingLocations = (await api("/locations")).filter(item => item.location_type === chosenSetting);
+    fillSelect($("existing-location"), existingLocations, "name", "Choose a location");
+    $("existing-wrap").hidden = !existingLocations.length;
+  } catch (error) { status("setup-status", error.message, true); }
+}));
+$("back-setting").onclick = showEntrance;
+$("change-setting").onclick = showEntrance;
+$("enter-existing").onclick = async () => {
+  if (!$("existing-location").value) return status("setup-status", "Choose a location first.", true);
+  try { location.hash = "people"; await enterWorkspace($("existing-location").value); } catch (error) { status("setup-status", error.message, true); }
+};
+submit("setup-form", "setup-status", async (data, form) => {
+  const file = form.elements.logo.files[0];
+  let logo = null;
+  if (file) {
+    if (file.size > 500 * 1024 || !["image/png", "image/jpeg", "image/webp"].includes(file.type)) throw Error("Choose a PNG, JPEG or WebP logo under 500 KB.");
+    logo = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = () => reject(Error("Could not read the logo.")); reader.readAsDataURL(file); });
+  }
+  const location = await post("/locations", {name: data.name.trim(), location_type: chosenSetting, address: data.address.trim() || null});
+  existingLocations.push(location);
+  try {
+    await api("/locations/" + location.id + "/workspace", {method: "PUT", headers: {"Content-Type": "application/json"}, body: JSON.stringify({location_id: location.id, logo, contact: data.contact.trim() || null, emergency_number: data.emergency_number.trim() || null})});
+  } catch (error) {
+    fillSelect($("existing-location"), existingLocations, "name", "Choose a location");
+    $("existing-location").value = location.id;
+    $("existing-wrap").hidden = false;
+    throw Error("The location was created, but its extra details could not be saved. Restart the server and select it above. " + error.message);
+  }
+  form.reset();
+  window.location.hash = "people";
+  await enterWorkspace(location.id);
+});
+if (sessionStorage.getItem("care-setting") && sessionStorage.getItem("workspace-location")) {
+  chosenSetting = sessionStorage.getItem("care-setting");
+  api("/locations").then(items => { existingLocations = items; return enterWorkspace(sessionStorage.getItem("workspace-location")); }).catch(showEntrance);
+} else showEntrance();
+window.addEventListener("message", event => {
+  if (event.origin === location.origin && event.source === $("resident-frame").contentWindow && event.data?.type === "resident-updated") loadRecords().catch(() => {});
+});
 window.addEventListener("hashchange", navigate);
 navigate();
-loadRecords().catch((error) => status("location-status", error.message, true));
+
 api("/health").then(({model_loaded, video_analysis_available, face_preview_available}) => {
   const service = $("service-status");
   service.textContent = model_loaded && video_analysis_available ? "Ready"

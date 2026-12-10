@@ -1,6 +1,8 @@
 ﻿export function setupCare({$, state, api, post, submit, status, fillSelect, element, formatTime, labels}) {
   const location = $("care-location");
-  const residents = () => state.profiles.filter((profile) => String(profile.location_id) === location.value);
+  // The workspace chosen on entry is the source of truth, not the hidden select.
+  const workspaceId = () => sessionStorage.getItem("workspace-location") || "";
+  const residents = () => state.profiles.filter((profile) => String(profile.location_id) === workspaceId());
   let previousEvents = "";
   let generation = 0;
   let desktopAlerts = false;
@@ -17,7 +19,7 @@
   });
 
   async function refreshAlerts() {
-    const id = location.value;
+    const id = workspaceId();
     const request = ++generation;
     if (!id) {
       status("care-status", "Choose a location to see live alerts.");
@@ -97,7 +99,7 @@
   }
 
   async function refreshContacts() {
-    const id = location.value;
+    const id = workspaceId();
     const list = $("care-contacts");
     if (!id) {
       list.replaceChildren();
@@ -105,7 +107,7 @@
     }
     try {
       const contacts = await api("/care/locations/" + id + "/contacts");
-      if (id !== location.value) return;
+      if (id !== workspaceId()) return;
       list.replaceChildren(...contacts.map((contact) => {
         const row = element("li", undefined, "contact-row");
         const label = element("span", contact.name + " · " + contact.role + " · " + contact.phone +
@@ -139,18 +141,23 @@
   });
   $("contact-role").addEventListener("change", () => {
     const family = $("contact-role").value === "family";
+    const canNotify = family || $("contact-role").value === "nurse";
+    $("notify-label").hidden = !canNotify;
+    if (!canNotify) $("contact-form").elements.notify.checked = false;
     $("family-resident").hidden = !family;
     $("contact-resident").required = family;
   });
   submit("contact-form", "contact-status", async (data, form) => {
-    if (!location.value) throw new Error("Choose a care location first.");
+    const id = workspaceId();
+    if (!id) throw new Error("Your workspace could not be identified. Use Change care setting to enter your registered location again.");
     await post("/care/contacts", {role: data.role, name: data.name.trim(), phone: data.phone.trim(),
-      notify: data.notify === "on", location_id: Number(location.value),
+      notify: data.notify === "on", location_id: Number(id),
       person_id: data.role === "family" ? Number(data.person_id) : null});
     form.reset();
     $("contact-role").dispatchEvent(new Event("change"));
     status("contact-status", "Contact saved.");
     await refreshContacts();
+    $("contact-add").open = false;
   });
   submit("enrollment-form", "enrollment-status", async (_, form) => {
     const id = $("enrollment-resident").value;
@@ -178,12 +185,11 @@
   }, 2000);
   return () => {
     fillSelect(location, state.locations, "name", "Choose a care location");
+    location.value = sessionStorage.getItem("workspace-location") || "";
     fillSelect($("contact-resident"), residents(), "full_name", "Choose a resident");
     fillSelect($("enrollment-resident"), residents(), "full_name", "Choose a resident");
     previousEvents = "";
-    if (!$("care").hidden) {
-      refreshAlerts();
-      refreshContacts();
-    }
+    refreshContacts();
+    if (!$("care").hidden) refreshAlerts();
   };
 }

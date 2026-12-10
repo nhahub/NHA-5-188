@@ -14,7 +14,7 @@ router = APIRouter(tags=["Care"])
 class ContactInput(BaseModel):
     location_id: int
     person_id: int | None = None
-    role: Literal["nurse", "family"]
+    role: Literal["nurse", "doctor", "caregiver", "other", "family"]
     name: str = Field(min_length=1, max_length=120)
     phone: str = Field(pattern=r"^\+?[0-9 ()-]{7,25}$")
     notify: bool = False
@@ -29,7 +29,9 @@ def add_contact(data: ContactInput, session: Session = Depends(get_session)):
         if profile is None or profile.location_id != data.location_id:
             raise HTTPException(422, "Choose a resident at this location for a family contact.")
     elif data.person_id is not None:
-        raise HTTPException(422, "Assign nurses to a location.")
+        raise HTTPException(422, "Assign staff contacts to a location.")
+    if data.notify and data.role not in ("nurse", "family"):
+        raise HTTPException(422, "Notifications are available for nurses and family contacts.")
     contact = CareContact(**data.model_dump())
     session.add(contact)
     session.commit()

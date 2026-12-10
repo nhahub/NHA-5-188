@@ -28,6 +28,7 @@ class ProfileCreate(SQLModel):
     age: Optional[int] = Field(default=None, ge=0, le=120)
     emergency_contact_name: Optional[str] = None
     emergency_contact_phone: Optional[str] = None
+    face_image_path: Optional[str] = Field(default=None, max_length=700000)
 
 
 class ProfileRead(SQLModel):

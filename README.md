@@ -281,3 +281,11 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8001/predict -ContentType a
 Each prediction scores one pose window. Send all feature keys and use JSON `null` for missing measurements. The API orders inputs using the model configuration, applies the fitted preprocessing, and compares the fall score against the saved threshold. `GET /health` reports whether the classifier loaded. The prediction endpoint returns HTTP 503 until a model package is available and the API is restarted.
 
 When annotated end-of-window states are available, training also saves `fallen_posture.joblib`. It learns whether the window ended in an annotated fallen posture. Its threshold is selected on validation recordings, separately from the falling-transition threshold. The held-out metrics are recorded under `fallen_posture` in `model_config.json`. The extra score supports footage review and does not change the automatic nurse alert threshold.
+
+### Medical workspace
+
+Choose **Home** or **Nursing home**, then open a resident under **People & locations**. Startup applies the additive SQLite migration to the existing database and creates a medical profile for existing and newly registered residents.
+
+Open the workspace on the staff-controlled local workstation. Select the responsible nurse registered under Care records before saving. In a home, a family contact assigned to the resident can also record care. The selected name is a staff declaration. Access relies on control of the workstation. Bind to loopback, disable proxy headers and do not expose this service through a proxy.
+
+Daily and weekly prescriptions use UTC clock times. Weekly prescriptions recur on the start weekday. The open medical workspace polls every 15 seconds. Outstanding doses remain due until individually confirmed. Desktop alerts require browser permission and an open workspace. Returning to the workspace reconciles outstanding schedules. Record Given at administration time; the server timestamps the confirmation. Lock the workstation when leaving the device.
