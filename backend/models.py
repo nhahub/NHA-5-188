@@ -16,6 +16,13 @@ class Location(SQLModel, table=True):
     created_at: datetime = Field(default_factory=utc_now)
 
 
+class WorkspaceDetails(SQLModel, table=True):
+    location_id: int = Field(foreign_key="location.id", primary_key=True)
+    contact: Optional[str] = Field(default=None, max_length=200)
+    emergency_number: Optional[str] = Field(default=None, max_length=100)
+    logo: Optional[str] = None
+
+
 class ElderlyProfile(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     location_id: int = Field(foreign_key="location.id", index=True)

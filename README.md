@@ -295,16 +295,10 @@ Each prediction scores one pose window. Send all feature keys and use JSON `null
 
 When annotated end-of-window states are available, training also saves `fallen_posture.joblib`. It learns whether the window ended in an annotated fallen posture. Its threshold is selected on validation recordings, separately from the falling-transition threshold. The held-out metrics are recorded under `fallen_posture` in `model_config.json`. The extra score supports footage review and does not change the automatic nurse alert threshold.
 
+### Medical workspace
 
-### Backend execution and verification
+Choose **Home** or **Nursing home**, then open a resident under **People & locations**. Startup applies the additive SQLite migration to the existing database and creates a medical profile for existing and newly registered residents.
 
-`uvicorn` starts `backend.main:app`. Startup creates missing SQLite tables in `fall_detection.db` and attempts to load the Stage 4 package. Missing Stage 4 artifacts do not prevent sign-in, care records, or live pose-rule monitoring. HTTP requests validate the account session before reading or writing its locations. Live webcam frames are processed in a worker thread, one outstanding frame per browser connection; detected episodes become `CameraFall` rows. The separate `python -m backend.alerts` process delivers queued webhooks. Profile live-camera events are assigned to the selected resident and queue opted-in family follow-ups. Unidentified camera events from other sources still require resident confirmation.
+Open the workspace on the staff-controlled local workstation. Select the responsible nurse registered under Care records before saving. In a home, a family contact assigned to the resident can also record care. The selected name is a staff declaration. Access relies on control of the workstation. Bind to loopback, disable proxy headers and do not expose this service through a proxy.
 
-Run `python -m unittest discover -s tests` (install `httpx` for FastAPI client tests if missing). The account tests cover sign-in/out, expiration, duplicate signup, cross-origin rejection, multiple residents, cross-account isolation and mocked live event persistence. Actual camera accuracy and processing speed need testing with representative footage and hardware. This build does not include email verification or password recovery.
-
-
-### Model loading and video frame-count warnings
-
-The API honors `FALL_MODEL_DIR` first. Otherwise it uses `artifacts/stage4` when that directory exists, or the existing trained package in `analysis/model_results` when it does not. Restart the API after changing configuration. An explicitly configured or existing but incomplete package is reported as unavailable instead of silently switching models. Model weights, thresholds and pose settings are unchanged.
-
-Recorded-video analysis tolerates an end-of-file shortfall only when it is at most three frames AND at most 1% of the reported total. For example, 498 decoded frames out of 500 now returns results with a visible warning. Larger shortfalls and videos with no decoded frames still fail. Warnings describe missing frames, not a verified absence of falls.
+Daily and weekly prescriptions use UTC clock times. Weekly prescriptions recur on the start weekday. The open medical workspace polls every 15 seconds. Outstanding doses remain due until individually confirmed. Desktop alerts require browser permission and an open workspace. Returning to the workspace reconciles outstanding schedules. Record Given at administration time; the server timestamps the confirmation. Lock the workstation when leaving the device.

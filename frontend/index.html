@@ -3,25 +3,42 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Rafiq | Care workspace</title>
-  <link rel="stylesheet" href="./styles.css">
-  <script type="module" src="./app.js"></script>
+  <title>RAFIQ | Care workspace</title>
+  <link rel="icon" href="./rafiq-logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css?v=8">
+  <script type="module" src="./app.js?v=5"></script>
 </head>
-<body>
+<body class="locked">
+  <div id="entrance" class="entrance">
+    <div class="entrance-shell">
+      <div class="entrance-brand"><img class="brand-logo" src="./rafiq-logo.svg" alt=""> RAFIQ <span>CARE WORKSPACE</span></div>
+      <section id="choose-setting">
+        <p class="eyebrow">WELCOME TO RAFIQ</p><h1>Care starts here.</h1><p class="entrance-intro">Choose the setting that best describes where you provide care.</p>
+        <div class="setting-grid"><button type="button" class="setting-card" data-setting="nursing_home"><span class="setting-icon">?</span><strong>Nursing home</strong><span>Manage residents, locations and care in one place.</span><b>Continue ?</b></button><button type="button" class="setting-card" data-setting="home"><span class="setting-icon">?</span><strong>Home</strong><span>Set up a workspace for care at home.</span><b>Continue ?</b></button></div>
+      </section>
+      <section id="setup-setting" hidden><button type="button" class="back-link" id="back-setting">? Back to settings</button><p class="eyebrow">YOUR CARE WORKSPACE</p><h1 id="setup-title">Set up your workspace.</h1><p class="entrance-intro">Add a location to get started, or continue to an existing one.</p>
+        <div id="existing-wrap" hidden><label>Existing location<select id="existing-location"></select></label><button type="button" class="secondary" id="enter-existing">Enter workspace</button><p class="divider">OR CREATE A NEW LOCATION</p></div>
+        <form id="setup-form" class="setup-form"><label>Location name<input name="name" required maxlength="150" placeholder="e.g. Oakwood Care Home"></label><label>Logo <span class="optional">Optional ? PNG, JPEG or WebP, up to 500 KB</span><input name="logo" type="file" accept="image/png,image/jpeg,image/webp"></label><label>Address <span class="optional">Optional</span><input name="address" maxlength="300"></label><div class="setup-row"><label>Contact <span class="optional">Optional</span><input name="contact" maxlength="200"></label><label>Emergency number <span class="optional">Optional</span><input name="emergency_number" type="tel" maxlength="100"></label></div><button type="submit">Create and enter workspace ?</button><p id="setup-status" class="status" role="status"></p></form>
+      </section>
+      <p class="entrance-footer">Thoughtful care, all in one place.</p>
+    </div>
+  </div>
   <aside class="sidebar">
-    <a class="brand" href="#overview"><span class="brand-mark" aria-hidden="true">+</span><span>Rafiq<small>A little closer. A little safer.</small></span></a>
+    <a class="brand" href="#monitor"><img class="brand-logo" src="./rafiq-logo.svg" alt=""><span>RAFIQ<small>Care workspace</small></span></a>
     <nav aria-label="Workspace">
       <a href="#overview">My elders</a>
       <a href="#monitor"><span aria-hidden="true">◉</span> Monitor</a>
-      <a href="#people"><span aria-hidden="true">◎</span> Locations &amp; settings</a>
+      <a href="#people"><span aria-hidden="true">◎</span> People &amp; contacts</a>
       <a href="#care"><span aria-hidden="true">+</span> Care records</a>
+      <button type="button" id="change-setting">Change care setting</button>
       <a href="#history"><span aria-hidden="true">≡</span> Event history</a>
       <a href="#features"><span aria-hidden="true">⌘</span> Feature prediction</a>
     </nav>
     <div class="sidebar-foot"><a href="/docs">API documentation</a></div>
   </aside>
+
   <main>
-    <header class="topbar"><span id="account-label">Workspace</span><button type="button" id="signout" class="secondary">Sign out</button><span class="badge" id="service-status">Connecting</span></header>
+    <header class="topbar"><span id="workspace-name">Workspace</span><span class="badge" id="service-status">Connecting</span></header>
     <div class="workspace">
       <section id="overview" class="view" hidden>
         <div class="page-heading directory-heading"><div><p class="eyebrow">YOUR CARE CIRCLE</p><h1 id="overview-title">Residents</h1><p id="overview-description">A personal space for everyone in your care.</p></div><button type="button" id="add-elder">+ Add elder</button></div>
@@ -51,7 +68,7 @@
         </article>
       </section>
       <section id="monitor" class="view">
-        <div class="page-heading"><div><h1>Fall monitor</h1><p>Analyze a recording and review detected fall events.</p></div></div>
+        <div class="page-heading"><div><h1>RAFIQ</h1><p>Fall monitoring - analyze a recording and review detected fall events.</p></div></div>
         <div class="stats">
           <div><span>Frames processed</span><strong id="frame-count">—</strong></div>
           <div><span>Windows scored</span><strong id="window-count">—</strong></div>
@@ -83,20 +100,44 @@
         </div>
       </section>
       <section id="people" class="view" hidden>
-        <div class="page-heading"><div><h1>Locations &amp; settings</h1><p>Manage the records used to assign and review fall events.</p></div></div>
-        <div class="two-column">
-          <article class="card padded"><h2>Add location</h2>
-            <form id="location-form"><label>Name<input name="name" required maxlength="150"></label>
-              <label>Type<select name="location_type"><option value="home">Home</option><option value="nursing_home">Nursing home</option></select></label>
-              <label>Address <span class="muted">(optional)</span><input name="address"></label>
-              <button>Add location</button><p id="location-status" class="status" role="status"></p>
+        <div class="page-heading"><div><h1>People &amp; contacts</h1><p>Add residents and your care team to this workspace. Open a resident to manage their medical information.</p></div></div>
+        <div class="people-tabs" role="tablist" aria-label="People categories"><button type="button" role="tab" id="residents-tab" aria-selected="true" aria-controls="residents-panel">Residents</button><button type="button" role="tab" id="contacts-tab" aria-selected="false" aria-controls="contacts-panel">Care contacts</button></div>
+        <div>
+          <article class="card padded" id="contacts-panel" role="tabpanel" aria-labelledby="contacts-tab" hidden><details id="contact-add"><summary><strong>Add a care contact</strong></summary>
+            <p class="muted">Add nurses, doctors, caregivers and family members for this location.</p>
+            <form id="contact-form">
+              <label>Role<select name="role" id="contact-role"><option value="nurse">Nurse</option><option value="doctor">Doctor</option><option value="caregiver">Caregiver</option><option value="other">Other staff</option><option value="family">Family</option></select></label>
+              <label id="family-resident" hidden>Resident<select id="contact-resident" name="person_id"></select></label>
+              <label>Name<input name="name" required maxlength="120"></label>
+              <label>Phone<input name="phone" type="tel" required maxlength="25" placeholder="e.g. +20 100 123 4567"></label>
+              <label class="check" id="notify-label"><input name="notify" type="checkbox"> Include in webhook notifications</label>
+              <p id="notify-help" class="muted">Notifications are sent to eligible nurses or family contacts.</p>
+              <button>Add contact</button><p id="contact-status" class="status" role="status"></p>
             </form>
-            <h3>Locations</h3><ul id="location-list" class="record-list"></ul>
+            </details><details open><summary><strong>Care contacts</strong></summary><ul id="care-contacts" class="record-list"></ul></details>
           </article>
-          <article class="card padded"><h2>Elder profiles</h2><p>Open a personal care space from your resident directory.</p><a class="button secondary" href="#overview">View elders</a><ul id="profile-list" hidden></ul></article>
+          <article class="card padded" id="residents-panel" role="tabpanel" aria-labelledby="residents-tab"><details id="resident-add"><summary><strong>Add a resident</strong></summary>
+            <form id="profile-form"><label>Full name<input name="full_name" required maxlength="150"></label>
+              <label hidden>Location<select id="profile-location" name="location_id" required></select></label>
+              <label>Age <span class="muted">(optional)</span><input name="age" type="number" min="0" max="120"></label>
+              <label>Profile photo <span class="muted">(optional, PNG/JPEG/WebP up to 500 KB)</span><input name="photo" type="file" accept="image/png,image/jpeg,image/webp"></label><p class="muted">For the profile only; face recognition enrollment is separate.</p>
+              <label>Emergency contact <span class="muted">(optional)</span><input name="emergency_contact_name"></label>
+              <label>Emergency phone <span class="muted">(optional)</span><input name="emergency_contact_phone" type="tel"></label>
+              <button>Add resident</button><p id="profile-status" class="status" role="status"></p>
+            </form>
+            </details><details open><summary><strong>Residents</strong></summary><p class="muted">Select a name to open their profile.</p><ul id="profile-list" class="record-list"></ul></details>
+          </article>
         </div>
-        <article class="card padded manual">
-          <h2>Optional face preview</h2>
+        <details class="card padded manual"><summary>Manage additional locations</summary>
+          <p class="muted">Your current workspace is already set up. Add another location only if you need a separate workspace.</p>
+          <form id="location-form"><label>Name<input name="name" required maxlength="150"></label>
+            <label>Type<select name="location_type"><option value="home">Home</option><option value="nursing_home">Nursing home</option></select></label>
+            <label>Address <span class="muted">(optional)</span><input name="address"></label>
+            <button>Add location</button><p id="location-status" class="status" role="status"></p>
+          </form><h3>Locations</h3><ul id="location-list" class="record-list"></ul>
+        </details>
+        <details class="card padded manual">
+          <summary><strong>Optional face recognition preview</strong></summary>
           <p class="muted">Compare a photo with an enrolled reference ZIP. This preview does not assign fall events to profiles.</p>
           <form id="face-form" class="filter">
             <label>Photo<input name="photo" type="file" accept="image/*" required></label>
@@ -105,12 +146,16 @@
           </form>
           <p id="face-status" class="status" role="status"></p>
           <img id="face-image" class="face-image" alt="Photo annotated with face matches" hidden>
-        </article>
+        </details>
+      </section>
+      <section id="resident" class="view" hidden>
+        <div class="resident-frame-heading"><a class="button secondary" href="#people">Back to people &amp; contacts</a><p class="muted">Resident records</p></div>
+        <iframe id="resident-frame" title="Resident medical profile" class="resident-frame"></iframe>
       </section>
       <section id="care" class="view" hidden>
-        <div class="page-heading"><div><h1>Care records</h1><p>Manage resident references and contacts, then review live camera alerts.</p></div></div>
+        <div class="page-heading"><div><h1>Care records</h1><p>Manage resident references and review live camera alerts.</p></div></div>
         <article class="card padded">
-          <label>Care location<select id="care-location"></select></label>
+          <label hidden>Care location<select id="care-location"></select></label>
           <button id="desktop-alerts" type="button" class="secondary">Enable desktop alerts</button>
           <p id="desktop-alert-status" class="status" role="status"></p>
           <p id="care-status" class="status" role="status"></p>
@@ -120,18 +165,6 @@
           <ul id="care-fall-counts" class="record-list"></ul>
         </article>
         <div class="two-column manual">
-          <article class="card padded">
-            <h2>Add a contact</h2>
-            <form id="contact-form">
-              <label>Role<select name="role" id="contact-role"><option value="nurse">Nurse</option><option value="family">Family</option></select></label>
-              <label id="family-resident" hidden>Resident<select id="contact-resident" name="person_id"></select></label>
-              <label>Name<input name="name" required maxlength="120"></label>
-              <label>Phone<input name="phone" type="tel" required maxlength="25"></label>
-              <label class="check"><input name="notify" type="checkbox"> Include in webhook notifications</label>
-              <button>Add contact</button><p id="contact-status" class="status" role="status"></p>
-            </form>
-            <ul id="care-contacts" class="record-list"></ul>
-          </article>
           <article class="card padded">
             <h2>Enroll resident faces</h2>
             <form id="enrollment-form">

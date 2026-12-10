@@ -12,10 +12,8 @@ from sqlmodel import Session, select
 from fall_detection.classifier import DEFAULT_MODEL_DIR, FallClassifier
 
 from .database import create_db_and_tables, get_session
-from .models import CameraFall, Location, ElderlyProfile, FallEvent
-from .auth import router as auth_router, Account, LocationOwner, require_user, owned_ids, check_location, check_profile
-from .live import router as live_router
-from .profile_photos import router as photos_router, ProfilePhoto, decode_photo
+from .models import CameraFall, Location, ElderlyProfile, FallEvent, WorkspaceDetails
+from .medical import router as medical_router, migrate as migrate_medical
 from .care import router as care_router
 from .vision_routes import router as vision_router, face_available, vision_available
 from .schemas import (
@@ -41,7 +39,8 @@ def model_directory():
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     create_db_and_tables()
-    directory = model_directory()
+    migrate_medical()
+    directory = Path(os.environ.get("FALL_MODEL_DIR", str(DEFAULT_MODEL_DIR)))
     app.state.classifier = None
     try:
         app.state.classifier = FallClassifier(directory)
@@ -63,19 +62,7 @@ app.include_router(live_router)
 app.include_router(photos_router)
 app.include_router(vision_router, dependencies=[Depends(require_user)])
 app.include_router(care_router)
-@app.middleware("http")
-async def same_origin(request: Request, call_next):
-    from fastapi.responses import JSONResponse
-    if request.method not in {"GET", "HEAD", "OPTIONS"}:
-        origin = request.headers.get("origin")
-        if origin and origin != str(request.base_url).rstrip("/"):
-            return JSONResponse({"detail": "Cross-origin requests are not allowed."}, status_code=403)
-    response = await call_next(request)
-    if not request.url.path.startswith("/app"):
-        response.headers["Cache-Control"] = "no-store"
-    return response
-
-
+app.include_router(medical_router)
 app.mount("/app", StaticFiles(directory=Path(__file__).resolve().parents[1] / "frontend", html=True), name="dashboard")
 
 
@@ -131,6 +118,26 @@ def list_locations(session: Session = Depends(get_session), user: Account = Depe
     return session.exec(select(Location).where(Location.id.in_(owned_ids(user)))).all()
 
 
+@app.put("/locations/{location_id}/workspace")
+def save_workspace(location_id: int, details: WorkspaceDetails, session: Session = Depends(get_session)):
+    if session.get(Location, location_id) is None:
+        raise HTTPException(404, "Location not found")
+    if details.location_id != location_id:
+        raise HTTPException(422, "Location does not match")
+    if details.logo and (not details.logo.startswith(("data:image/png;base64,", "data:image/jpeg;base64,", "data:image/webp;base64,")) or len(details.logo) > 700000):
+        raise HTTPException(422, "Logo must be a PNG, JPEG or WebP image under 500 KB")
+    session.merge(details)
+    session.commit()
+    return details
+
+
+@app.get("/locations/{location_id}/workspace")
+def get_workspace(location_id: int, session: Session = Depends(get_session)):
+    if session.get(Location, location_id) is None:
+        raise HTTPException(404, "Location not found")
+    return session.get(WorkspaceDetails, location_id) or {"location_id": location_id}
+
+
 # PROFILES
 
 @app.post("/profiles", response_model=ProfileRead, status_code=201)
@@ -143,8 +150,8 @@ def create_profile(
     if session.get(Location, data.location_id) is None:
         raise HTTPException(404, "Location not found")
 
-    image = decode_photo(data.avatar_data) if data.avatar_data else None
-    profile = ElderlyProfile(**data.model_dump(exclude={"avatar_data"}))
+    validate_profile_photo(data.face_image_path)
+    profile = ElderlyProfile(**data.model_dump())
     session.add(profile)
     session.flush()
     if image:
@@ -169,6 +176,37 @@ def list_profiles(
         )
 
     return session.exec(statement).all()
+
+
+def validate_profile_photo(photo: Optional[str]):
+    if photo is None:
+        return
+    import base64
+    import binascii
+    allowed = {"data:image/png;base64": b"\x89PNG\r\n\x1a\n", "data:image/jpeg;base64": b"\xff\xd8\xff", "data:image/webp;base64": b"RIFF"}
+    try:
+        header, encoded = photo.split(",", 1)
+        raw = base64.b64decode(encoded, validate=True)
+        if header not in allowed or len(raw) > 500 * 1024 or not raw.startswith(allowed[header]):
+            raise ValueError()
+        if header == "data:image/webp;base64" and raw[8:12] != b"WEBP":
+            raise ValueError()
+    except (ValueError, binascii.Error):
+        raise HTTPException(422, "Choose a valid PNG, JPEG or WebP image under 500 KB.")
+
+
+@app.put("/profiles/{person_id}", response_model=ProfileRead)
+def update_profile(person_id: int, data: ProfileCreate, session: Session = Depends(get_session)):
+    profile = session.get(ElderlyProfile, person_id)
+    if profile is None or profile.location_id != data.location_id:
+        raise HTTPException(404, "Resident not found at this location")
+    validate_profile_photo(data.face_image_path)
+    for field, value in data.model_dump().items():
+        setattr(profile, field, value)
+    session.add(profile)
+    session.commit()
+    session.refresh(profile)
+    return profile
 
 
 # HISTORY
