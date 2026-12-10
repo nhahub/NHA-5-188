@@ -1,0 +1,7 @@
+sequence_id,camera_id,person_id,window_id,state_normal_frames,state_falling_frames,state_fallen_frames,fall_target
+fall-09,cam0,single,106-135,15,15,0,1
+fall-09,cam0,single,136-165,0,15,15,1
+fall-14,cam0,single,1-30,15,15,0,1
+fall-14,cam0,single,31-60,0,15,15,1
+fall-18,cam0,single,1-30,15,15,0,1
+fall-18,cam0,single,31-60,0,15,15,1

@@ -1,0 +1,7 @@
+sequence_id,camera_id,person_id,window_id,start_frame,end_frame,fall_target,is_partial_window,fall_score,prediction,false_positive,false_negative,detected_positive_window,state_falling_frames,dominant_state_target,kp_visible_frac_mean,raw_missing_frac,torso_angle_deg_mean,hip_y_speed_h_s_mean,score_margin
+fall-09,cam0,single,106-135,106,135,1,False,0.1925357142857142,0,0,1,0,15,UNKNOWN,0.8764705882,0.0,8.652746335,0.139063857,-0.4419331501831502
+fall-14,cam0,single,1-30,1,30,1,False,0.4002069597069597,0,0,1,0,15,UNKNOWN,0.9058823529,0.0,39.87963021,-0.04375915364,-0.23426190476190473
+fall-14,cam0,single,16-45,16,45,1,False,0.4854360741597584,0,0,1,0,30,FALLING,0.9176470588,0.0,62.01179458,0.031917678,-0.149032790309106
+fall-18,cam0,single,1-30,1,30,1,False,0.6033888888888889,0,0,1,0,15,UNKNOWN,0.9117647059,0.0,34.94743704,-0.04142355821,-0.03107997557997555
+fall-18,cam0,single,31-60,31,60,1,False,0.3570714285714285,0,0,1,0,15,UNKNOWN,0.5431372549,0.1833333333,84.40646652,0.4403525247,-0.27739743589743593
+fall-25,cam0,single,31-60,31,60,1,False,0.2268650793650794,0,0,1,0,16,FALLING,0.9980392157,0.0,4.046916067,0.1015960688,-0.40760378510378503

@@ -1,0 +1,10 @@
+check,passed
+83 unique approved features,True
+Definitions match ordered allowlist,True
+Every feature numeric,True
+No infinite feature values,True
+Unique window keys,True
+Binary target valid,True
+Event rule matches annotations,True
+Every sequence assigned once,True
+Train/validation/test disjoint,True

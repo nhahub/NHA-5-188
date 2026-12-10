@@ -1,0 +1,3 @@
+dataset,rows,columns,unit,used_for_stage4
+Week 1 prototype,11544,13,Frame,False
+Stage 3 pose windows,672,106,Temporal window,True

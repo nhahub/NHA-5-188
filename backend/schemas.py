@@ -23,6 +23,7 @@ class LocationRead(SQLModel):
 
 
 class ProfileCreate(SQLModel):
+    avatar_data: Optional[str] = Field(default=None, max_length=3_000_000)
     location_id: int
     full_name: str = Field(min_length=1, max_length=150)
     age: Optional[int] = Field(default=None, ge=0, le=120)

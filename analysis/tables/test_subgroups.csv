@@ -1,0 +1,6 @@
+subgroup,windows,positive_windows,false_positives,misses,recall
+All test,145,15,0,6,0.6
+Full windows,140,15,0,6,0.6
+Partial tails,5,0,0,0,
+Lower pose visibility,71,14,0,5,0.6428571428571429
+Higher pose visibility,74,1,0,1,0.0

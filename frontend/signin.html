@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Rafiq | Your care workspace</title><link rel="stylesheet" href="./styles.css"><script type="module" src="./signin.js"></script></head>
+<body class="auth-page">
+  <main class="auth-card card padded">
+    <span class="brand-mark" aria-hidden="true">+</span><p class="muted">RAFIQ · CARE WORKSPACE</p>
+    <h1 id="auth-title">Welcome back</h1><p>Keep your elders' profiles and monitoring together.</p>
+    <form id="auth-form">
+      <div id="signup-fields" hidden>
+        <label>Your name or nursing home name<input id="account-name" name="name" maxlength="150" autocomplete="name"></label>
+        <label>Account type<select name="role"><option value="guardian">Individual / guardian</option><option value="nursing_home">Nursing home</option></select></label>
+        <p class="muted">Guardians manage their elders. Nursing homes manage multiple residents and care locations.</p>
+      </div>
+      <label>Email<input name="email" type="email" required maxlength="254" autocomplete="email"></label>
+      <label>Password<input id="password" name="password" type="password" required minlength="10" maxlength="128" autocomplete="current-password"></label>
+      <p class="muted">Use at least 10 characters.</p>
+      <button id="auth-submit">Sign in</button><p id="auth-status" class="status" role="status"></p>
+    </form>
+    <button id="auth-toggle" type="button" class="secondary">Create an account</button>
+  </main>
+</body></html>

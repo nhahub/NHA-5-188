@@ -1,0 +1,54 @@
+{
+  "analysis_date": "2026-12-03",
+  "source_sha256": "613fd51f9f5dca14d959f688bc0f6d63518b06473a7940be2ca66858740124aa",
+  "training_runtime": {
+    "python": "3.14.6",
+    "pandas": "3.0.5",
+    "numpy": "2.5.1",
+    "scikit-learn": "1.9.1",
+    "joblib": "1.6.0"
+  },
+  "analysis_runtime": {
+    "python": "3.14.6",
+    "numpy": "2.5.1",
+    "pandas": "3.0.5",
+    "sklearn": "1.9.1"
+  },
+  "seed": 42,
+  "bootstrap_repeats": 2000,
+  "permutation_repeats": 12,
+  "family_permutation_repeats": 25,
+  "test_previously_visible": true,
+  "test_tuning_performed": false,
+  "overview": {
+    "windows": 672,
+    "sequences": 70,
+    "predictors": 83,
+    "positive_windows": 61,
+    "negative_windows": 611,
+    "partial_windows": 31,
+    "positive_rate": 0.09077380952380952,
+    "missing_cells": 618,
+    "missing_rate": 0.011080034423407917,
+    "duplicate_feature_rows": 0,
+    "constant_features": 0
+  },
+  "threshold": 0.6344688644688644,
+  "test_metrics": {
+    "accuracy": 0.9586206896551724,
+    "precision": 1.0,
+    "recall": 0.6,
+    "f1": 0.75,
+    "specificity": 1.0,
+    "false_positive_rate": 0.0,
+    "average_precision": 0.8757501485442661,
+    "roc_auc": 0.9738461538461538,
+    "false_positives": 0,
+    "false_negatives": 6
+  },
+  "sequence_coverage": {
+    "detected": 6,
+    "total": 6
+  },
+  "historical_result_status": "Stored notebook output; original fitted artifact and runtime unavailable"
+}

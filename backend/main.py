@@ -23,6 +23,17 @@ from .schemas import (
 )
 
 logger = logging.getLogger(__name__)
+SAVED_MODEL_DIR = Path(__file__).resolve().parents[1] / "analysis" / "model_results"
+
+
+def model_directory():
+    """Honor explicit configuration, then new training output, then the saved package."""
+    configured = os.environ.get("FALL_MODEL_DIR")
+    if configured:
+        return Path(configured)
+    if DEFAULT_MODEL_DIR.exists():
+        return DEFAULT_MODEL_DIR
+    return SAVED_MODEL_DIR
 
 
 @asynccontextmanager
@@ -33,6 +44,7 @@ async def lifespan(app: FastAPI):
     app.state.classifier = None
     try:
         app.state.classifier = FallClassifier(directory)
+        logger.info("Loaded fall classifier %s from %s", app.state.classifier.version, directory)
     except FileNotFoundError:
         logger.warning("Fall model package is missing or incomplete at %s", directory)
     except Exception:
@@ -45,7 +57,10 @@ app = FastAPI(
     version="0.1.0",
     lifespan=lifespan,
 )
-app.include_router(vision_router)
+app.include_router(auth_router)
+app.include_router(live_router)
+app.include_router(photos_router)
+app.include_router(vision_router, dependencies=[Depends(require_user)])
 app.include_router(care_router)
 app.include_router(medical_router)
 app.mount("/app", StaticFiles(directory=Path(__file__).resolve().parents[1] / "frontend", html=True), name="dashboard")
@@ -61,14 +76,14 @@ def health(request: Request):
     return {
         "status": "ok",
         "model_loaded": request.app.state.classifier is not None,
-        "camera_enabled": False,
+        "camera_enabled": vision_available(),
         "video_analysis_available": vision_available(),
         "face_preview_available": face_available() and vision_available(),
     }
 
 
 @app.post("/predict", response_model=PredictionRead)
-def predict(data: PredictionRequest, request: Request):
+def predict(data: PredictionRequest, request: Request, user: Account = Depends(require_user)):
     classifier = request.app.state.classifier
     if classifier is None:
         raise HTTPException(503, "Fall classifier is unavailable.")
@@ -84,17 +99,23 @@ def predict(data: PredictionRequest, request: Request):
 def create_location(
     data: LocationCreate,
     session: Session = Depends(get_session),
+    user: Account = Depends(require_user),
 ):
+    expected = "home" if user.role == "guardian" else "nursing_home"
+    if data.location_type != expected:
+        raise HTTPException(422, "Choose the location type for your account.")
     location = Location(**data.model_dump())
     session.add(location)
+    session.flush()
+    session.add(LocationOwner(location_id=location.id, account_id=user.id))
     session.commit()
     session.refresh(location)
     return location
 
 
 @app.get("/locations", response_model=list[LocationRead])
-def list_locations(session: Session = Depends(get_session)):
-    return session.exec(select(Location)).all()
+def list_locations(session: Session = Depends(get_session), user: Account = Depends(require_user)):
+    return session.exec(select(Location).where(Location.id.in_(owned_ids(user)))).all()
 
 
 @app.put("/locations/{location_id}/workspace")
@@ -123,13 +144,19 @@ def get_workspace(location_id: int, session: Session = Depends(get_session)):
 def create_profile(
     data: ProfileCreate,
     session: Session = Depends(get_session),
+    user: Account = Depends(require_user),
 ):
+    check_location(session, user, data.location_id)
     if session.get(Location, data.location_id) is None:
         raise HTTPException(404, "Location not found")
 
     validate_profile_photo(data.face_image_path)
     profile = ElderlyProfile(**data.model_dump())
     session.add(profile)
+    session.flush()
+    if image:
+        session.add(ProfilePhoto(person_id=profile.id, image=image))
+        profile.face_image_path = f"/profiles/{profile.id}/photo"
     session.commit()
     session.refresh(profile)
     return profile
@@ -139,8 +166,9 @@ def create_profile(
 def list_profiles(
     location_id: Optional[int] = None,
     session: Session = Depends(get_session),
+    user: Account = Depends(require_user),
 ):
-    statement = select(ElderlyProfile)
+    statement = select(ElderlyProfile).where(ElderlyProfile.location_id.in_(owned_ids(user)))
 
     if location_id is not None:
         statement = statement.where(
@@ -187,8 +215,9 @@ def update_profile(person_id: int, data: ProfileCreate, session: Session = Depen
 def create_event(
     data: EventCreate,
     session: Session = Depends(get_session),
+    user: Account = Depends(require_user),
 ):
-    person = session.get(ElderlyProfile, data.person_id)
+    person = check_profile(session, user, data.person_id)
 
     if person is None:
         raise HTTPException(404, "Profile not found")
@@ -221,7 +250,9 @@ def create_event(
 def person_history(
     person_id: int,
     session: Session = Depends(get_session),
+    user: Account = Depends(require_user),
 ):
+    check_profile(session, user, person_id)
     if session.get(ElderlyProfile, person_id) is None:
         raise HTTPException(404, "Profile not found")
 
@@ -242,7 +273,9 @@ def person_history(
 def location_history(
     location_id: int,
     session: Session = Depends(get_session),
+    user: Account = Depends(require_user),
 ):
+    check_location(session, user, location_id)
     if session.get(Location, location_id) is None:
         raise HTTPException(404, "Location not found")
 
