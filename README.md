@@ -158,15 +158,28 @@ python -m pip install -r requirements.txt -r requirements-vision.txt
 python -m uvicorn backend.main:app --port 8001
 ```
 
-Open [the local dashboard](http://127.0.0.1:8001/app/). FastAPI serves the frontend and API on the same port. Train Stage 4 using the command below if the dashboard reports that its model is unavailable. Set `FALL_POSE_WEIGHTS` before starting the server to use an existing local pose checkpoint. Otherwise the first analysis may download the configured YOLO weights.
+Open [the local dashboard](http://127.0.0.1:8001/app/). Create an account or sign in. Choose **Individual / guardian** for your household or **Nursing home** for a facility. Signup creates your first location automatically. Add elders under **People & locations**; the **My elders / Residents** dashboard opens each elder's history. Both account types support multiple elder profiles; nursing homes also support multiple care locations.
 
+Accounts use salted scrypt password hashes and revocable, one-day HttpOnly session cookies. API routes enforce location ownership, including care contacts, face references, history and live camera access. Sign out invalidates the session. Authentication attempts are limited per client IP in the single server process.
+
+Existing records are retained but are not assigned to new signups automatically. After creating the intended account, a trusted administrator on the server can explicitly migrate a legacy location and all its profiles and history:
+
+```powershell
+python -m backend.claim_location --email guardian@example.com --location 1
+```
+
+The command refuses already-owned locations and mismatched account/location types. Back up `fall_detection.db` before migrating. A nursing-home account currently represents one shared workspace login; separate staff invitations and staff permission levels are not implemented.
+
+FastAPI serves the frontend and API on the same port. Train Stage 4 using the command below if the dashboard reports that its model is unavailable. Set `FALL_POSE_WEIGHTS` before starting the server to use an existing local pose checkpoint. Otherwise the first analysis may download the configured YOLO weights.
+
+- **Live camera** is available inside each elder profile beside **Upload video** and **Fall history**. Open a profile, choose **Live camera**, and press **Start live monitoring**. Frames stream to `/profiles/{person_id}/live`; the server checks profile access and derives its location. Keep only that resident in view: this is a profile-assigned camera, not automatic identity recognition. Each connection keeps its own YOLO Nano Pose tracker and fall-episode state. Detected falls are saved to that profile?s history and queue alerts, including opted-in family follow-ups. Frames are not saved. The camera stops when you change tabs or profiles, hide the browser tab, sign out or press Stop. Slow processing is displayed because frame gaps can prevent fall detection.
 - **Monitor** accepts video uploads and short browser webcam recordings. Stop the recording, then select **Analyze video**. Use **Save recording** if you want to retain a webcam clip for troubleshooting. Review the marked track and choose its profile before saving a detected event to history. Uploads are removed from the server after analysis.
 - **Combined detection** can also mark rapid drops as **Possible fall · Review**, including some overhead views where the head or top of the tracked box drops as the visible body shortens. These candidates require manual confirmation before they appear in history or alert delivery. The separately trained fallen-posture score can corroborate a recent descent on the same tracked person.
 - **People & locations** creates records used to assign events and offers an optional face preview for a photo and reference ZIP. Enable the OpenCV contrib environment below and start the server from that environment. The preview does not assign profile identities to fall events.
 - **Event history** shows saved events and webhook delivery by person or location. It also accepts manual events.
 - **Feature prediction** accepts an 83-feature JSON object such as `artifacts/stage4/example_input.json`.
 
-Webcam recording requires browser camera permission on localhost or HTTPS. The dashboard analyzes a completed clip. The Python webcam command below supports continuous local monitoring. Run the separate alert worker for webhook delivery.
+Webcam recording requires browser camera permission on localhost or HTTPS. Each profile offers Upload video for completed clips and Live camera for continuous browser monitoring. The Python webcam command below also supports continuous local monitoring. Live browser monitoring permits one camera per account and two total per server process. Run one Uvicorn worker for this pilot. Use `FALL_LIVE_POSE_WEIGHTS` to select a local Nano Pose checkpoint; otherwise the first live connection may download `yolo11n-pose.pt`. Run the separate alert worker for webhook delivery.
 
 ### Pilot a CCTV camera
 
@@ -183,7 +196,7 @@ Use a separate terminal for the alert worker and configure its webhook first. Th
 
 The monitor processes the latest available frame and retries interrupted streams. Dropped frames can still hide a fall. An event enters the nurse queue even if the person's face is obscured. A face match is a suggestion. Confirm the resident in **Care records** to include the fall in their history and totals. Confirmation queues a separate follow-up for opted-in family contacts. The camera alert goes to opted-in nurse contacts for the location. Desktop alerts can also be enabled in the care browser page while it stays open.
 
-This build is a local pilot. Before a care-home rollout, measure missed falls, false alarms, and time from fall to nurse receipt on the actual cameras, devices, and notification channel. Keep staff response procedures in place. Network deployment also needs staff authentication, access controls, and a retention policy for resident and face records.
+This build is a local pilot. Before a care-home rollout, measure missed falls, false alarms, and time from fall to nurse receipt on the actual cameras, devices, and notification channel. Keep staff response procedures in place. Before network deployment, configure HTTPS and `FALL_COOKIE_SECURE=1`, shared authentication rate limits, account recovery, staff-specific access if needed, and a retention policy for resident and face records. Keep this pilot local until that deployment work is complete.
 
 ### Project folders
 
@@ -223,7 +236,7 @@ Both modes share event persistence and the optional profile-to-history flow desc
 3. Each track keeps its own fallen state and produces one event until sustained upright recovery. Tracks expire after prolonged loss. The command writes the event report and optionally annotates the video.
 4. For mapped tracks, `video.py` posts the confirmed event to `POST /history/events`. `backend/main.py` validates the profile, looks up its location, and stores the event in SQLite.
 
-To save video events in the app, start the API with `python -m uvicorn backend.main:app --port 8001` and create a location and profile via `/docs`. History works without a Stage 4 model package. Pass the verified mapping between the track ID shown in the video and the profile ID, for example `--profile 1=42 --api-url http://127.0.0.1:8001`. Mappings apply to the current run and can be repeated for multiple people. Unmapped events stay in the report. Recorded clips provide a video-relative event time in the report and history notes. The API timestamps those history records at ingestion. Webcam events include their detection time. View saved events at `GET /history/person/{person_id}`.
+To save video events in the app, start the API with `python -m uvicorn backend.main:app --port 8001` and sign in through the dashboard and create a location and profile. `/docs` uses the same browser session. Command-line HTTP history delivery requires `FALL_API_TOKEN` containing a valid session token; it expires after one day. Obtain it from the `rafiq_session` cookie of a local `/auth/signin` response using a private client; never commit or share it. History works without a Stage 4 model package. Pass the verified mapping between the track ID shown in the video and the profile ID, for example `--profile 1=42 --api-url http://127.0.0.1:8001`. Mappings apply to the current run and can be repeated for multiple people. Unmapped events stay in the report. Recorded clips provide a video-relative event time in the report and history notes. The API timestamps those history records at ingestion. Webcam events include their detection time. View saved events at `GET /history/person/{person_id}`.
 
 Evaluate each detector on representative fall and daily activity recordings before relying on its event decisions. The Stage 4 smoke test used the smaller YOLO11 Nano pose checkpoint as an explicit override. Raw-video scores depend on the pose checkpoint, tracking, and frame timing. The original handoff was generated from saved URFD keypoints.
 
@@ -281,3 +294,17 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8001/predict -ContentType a
 Each prediction scores one pose window. Send all feature keys and use JSON `null` for missing measurements. The API orders inputs using the model configuration, applies the fitted preprocessing, and compares the fall score against the saved threshold. `GET /health` reports whether the classifier loaded. The prediction endpoint returns HTTP 503 until a model package is available and the API is restarted.
 
 When annotated end-of-window states are available, training also saves `fallen_posture.joblib`. It learns whether the window ended in an annotated fallen posture. Its threshold is selected on validation recordings, separately from the falling-transition threshold. The held-out metrics are recorded under `fallen_posture` in `model_config.json`. The extra score supports footage review and does not change the automatic nurse alert threshold.
+
+
+### Backend execution and verification
+
+`uvicorn` starts `backend.main:app`. Startup creates missing SQLite tables in `fall_detection.db` and attempts to load the Stage 4 package. Missing Stage 4 artifacts do not prevent sign-in, care records, or live pose-rule monitoring. HTTP requests validate the account session before reading or writing its locations. Live webcam frames are processed in a worker thread, one outstanding frame per browser connection; detected episodes become `CameraFall` rows. The separate `python -m backend.alerts` process delivers queued webhooks. Profile live-camera events are assigned to the selected resident and queue opted-in family follow-ups. Unidentified camera events from other sources still require resident confirmation.
+
+Run `python -m unittest discover -s tests` (install `httpx` for FastAPI client tests if missing). The account tests cover sign-in/out, expiration, duplicate signup, cross-origin rejection, multiple residents, cross-account isolation and mocked live event persistence. Actual camera accuracy and processing speed need testing with representative footage and hardware. This build does not include email verification or password recovery.
+
+
+### Model loading and video frame-count warnings
+
+The API honors `FALL_MODEL_DIR` first. Otherwise it uses `artifacts/stage4` when that directory exists, or the existing trained package in `analysis/model_results` when it does not. Restart the API after changing configuration. An explicitly configured or existing but incomplete package is reported as unavailable instead of silently switching models. Model weights, thresholds and pose settings are unchanged.
+
+Recorded-video analysis tolerates an end-of-file shortfall only when it is at most three frames AND at most 1% of the reported total. For example, 498 decoded frames out of 500 now returns results with a visible warning. Larger shortfalls and videos with no decoded frames still fail. Warnings describe missing frames, not a verified absence of falls.

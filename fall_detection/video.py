@@ -4,6 +4,7 @@ import argparse
 from base64 import b64encode
 from datetime import datetime, timezone
 import json
+import math
 import os
 from pathlib import Path
 import sys
@@ -13,6 +14,27 @@ from urllib.request import Request, urlopen
 from .episodes import FallMonitor, Pose
 
 BASELINE = "pose-rules-v1"
+
+
+def check_video_completion(report, expected_frames):
+    """Allow a tiny container/decoder discrepancy, never silently accept truncation."""
+    if not math.isfinite(expected_frames) or expected_frames <= 0:
+        return
+    expected = int(expected_frames)
+    decoded = report["frames"]
+    missing = expected - decoded
+    report["reported_frames"] = expected
+    report["frame_count_mismatch"] = missing != 0
+    if missing <= 0:
+        return
+    # Both limits apply: at most 3 frames and at most 1% of the clip.
+    tolerance = min(3, int(expected * 0.01))
+    if missing > tolerance:
+        raise OSError(f"Video ended early: decoded {decoded} of {expected} reported frames.")
+    report.setdefault("warnings", []).append(
+        f"Decoded {decoded} of {expected} reported frames ({missing} missing at the end). "
+        "Results cover decoded frames only; the final frames could not be verified."
+    )
 
 
 def save_history(api_url, person_id, event):
@@ -29,7 +51,7 @@ def save_history(api_url, person_id, event):
     request = Request(
         f"{api_url.rstrip('/')}/history/events",
         data=json.dumps(payload).encode(),
-        headers={"Content-Type": "application/json"},
+        headers={"Content-Type": "application/json", **({"Authorization": "Bearer " + os.environ["FALL_API_TOKEN"]} if os.environ.get("FALL_API_TOKEN") else {})},
         method="POST",
     )
     with urlopen(request, timeout=5) as response:
@@ -224,8 +246,8 @@ def process(source, weights, output, preview, profiles, api_url, report, classif
                         break
         if not report["frames"]:
             raise OSError("No frames decoded from the video source.")
-        if not live and isinstance(source, str) and not stopped and expected_frames > report["frames"] + 1:
-            raise OSError(f"Video ended before its reported frame count: {source}")
+        if not live and isinstance(source, str) and not stopped:
+            check_video_completion(report, expected_frames)
     finally:
         report["track_ids"] = sorted(track_ids)
         report["processing_seconds"] = round(monotonic() - started, 3)

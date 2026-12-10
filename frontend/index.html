@@ -3,16 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Fall Detection | Monitor</title>
+  <title>Rafiq | Care workspace</title>
   <link rel="stylesheet" href="./styles.css">
   <script type="module" src="./app.js"></script>
 </head>
 <body>
   <aside class="sidebar">
-    <a class="brand" href="#monitor"><span class="brand-mark" aria-hidden="true">+</span><span>Fall Detection<small>Monitoring workspace</small></span></a>
+    <a class="brand" href="#overview"><span class="brand-mark" aria-hidden="true">+</span><span>Rafiq<small>A little closer. A little safer.</small></span></a>
     <nav aria-label="Workspace">
+      <a href="#overview">My elders</a>
       <a href="#monitor"><span aria-hidden="true">◉</span> Monitor</a>
-      <a href="#people"><span aria-hidden="true">◎</span> People &amp; locations</a>
+      <a href="#people"><span aria-hidden="true">◎</span> Locations &amp; settings</a>
       <a href="#care"><span aria-hidden="true">+</span> Care records</a>
       <a href="#history"><span aria-hidden="true">≡</span> Event history</a>
       <a href="#features"><span aria-hidden="true">⌘</span> Feature prediction</a>
@@ -20,8 +21,35 @@
     <div class="sidebar-foot"><a href="/docs">API documentation</a></div>
   </aside>
   <main>
-    <header class="topbar"><span>Workspace</span><span class="badge" id="service-status">Connecting</span></header>
+    <header class="topbar"><span id="account-label">Workspace</span><button type="button" id="signout" class="secondary">Sign out</button><span class="badge" id="service-status">Connecting</span></header>
     <div class="workspace">
+      <section id="overview" class="view" hidden>
+        <div class="page-heading directory-heading"><div><p class="eyebrow">YOUR CARE CIRCLE</p><h1 id="overview-title">Residents</h1><p id="overview-description">A personal space for everyone in your care.</p></div><button type="button" id="add-elder">+ Add elder</button></div>
+        <div class="directory-toolbar"><label class="search-field">Find an elder<input id="elder-search" type="search" placeholder="Search by name"></label><span id="elder-total" class="muted"></span></div>
+        <p id="directory-status" class="status" role="status"></p>
+        <div id="elder-cards" class="elder-grid"></div>
+      </section>
+      <section id="elder" class="view" hidden>
+        <a id="elder-back" class="back-link" href="#overview">All residents</a>
+        <article class="elder-header card">
+          <div id="elder-avatar" class="avatar avatar-large"></div>
+          <div class="elder-identity"><p class="eyebrow">PERSONAL CARE SPACE</p><h1 id="elder-name"></h1><p id="elder-meta" class="muted"></p><p id="elder-contact" class="muted"></p></div>
+          <label class="button secondary file-label">Change photo<input id="elder-photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
+        </article>
+        <p id="elder-status" class="status" role="status"></p>
+        <nav class="elder-tabs" aria-label="Elder workspace"><a id="elder-analysis-tab" href="#">Upload video</a><a id="elder-live-tab" href="#">Live camera</a><a id="elder-history-tab" href="#">Fall history</a></nav>
+        <div id="elder-analysis-slot"></div><div id="elder-live-slot" hidden></div><div id="elder-history-slot"></div>
+      </section>
+      <section id="live" class="view" hidden>
+        <div class="page-heading"><div><h2>Live camera</h2><p id="live-profile-description">Monitor this profile while this page stays open.</p></div></div>
+        <article class="card padded">
+          <div class="file-actions"><button id="live-start" type="button">Start live monitoring</button><button id="live-stop" type="button" class="secondary" disabled>Stop camera</button></div>
+          <p id="live-status" role="status" class="status">Camera is off. Frames are processed on your server and are not saved.</p>
+          <div class="live-preview"><video id="live-video" autoplay muted playsinline></video><canvas id="live-overlay"></canvas></div>
+          <p class="muted">Uses pose rules. Keep the whole body visible. Slow processing, hidden tabs and obscured views can cause missed falls.</p>
+          <div id="live-events" aria-live="polite"></div>
+        </article>
+      </section>
       <section id="monitor" class="view">
         <div class="page-heading"><div><h1>Fall monitor</h1><p>Analyze a recording and review detected fall events.</p></div></div>
         <div class="stats">
@@ -33,7 +61,7 @@
           <article class="card">
             <div class="card-heading"><h2>Video source</h2><span class="badge" id="source-status">No video</span></div>
             <div class="source-toolbar file-actions">
-              <label class="button secondary file-label">Choose video<input id="video-input" type="file" accept=".mp4,.avi,.mov,.mkv,.webm,.m4v,video/*"></label>
+              <label class="button secondary file-label">Upload video<input id="video-input" type="file" accept=".mp4,.avi,.mov,.mkv,.webm,.m4v,video/*"></label>
               <button type="button" class="secondary" id="camera-button">Record webcam</button>
               <a class="button secondary" id="download-recording" hidden>Save recording</a>
               <button id="analyze-button" type="submit" form="analysis-form" disabled>Analyze video</button>
@@ -55,7 +83,7 @@
         </div>
       </section>
       <section id="people" class="view" hidden>
-        <div class="page-heading"><div><h1>People &amp; locations</h1><p>Manage the records used to assign and review fall events.</p></div></div>
+        <div class="page-heading"><div><h1>Locations &amp; settings</h1><p>Manage the records used to assign and review fall events.</p></div></div>
         <div class="two-column">
           <article class="card padded"><h2>Add location</h2>
             <form id="location-form"><label>Name<input name="name" required maxlength="150"></label>
@@ -65,16 +93,7 @@
             </form>
             <h3>Locations</h3><ul id="location-list" class="record-list"></ul>
           </article>
-          <article class="card padded"><h2>Add profile</h2>
-            <form id="profile-form"><label>Full name<input name="full_name" required maxlength="150"></label>
-              <label>Location<select id="profile-location" name="location_id" required></select></label>
-              <label>Age <span class="muted">(optional)</span><input name="age" type="number" min="0" max="120"></label>
-              <label>Emergency contact <span class="muted">(optional)</span><input name="emergency_contact_name"></label>
-              <label>Emergency phone <span class="muted">(optional)</span><input name="emergency_contact_phone" type="tel"></label>
-              <button>Add profile</button><p id="profile-status" class="status" role="status"></p>
-            </form>
-            <h3>Profiles</h3><ul id="profile-list" class="record-list"></ul>
-          </article>
+          <article class="card padded"><h2>Elder profiles</h2><p>Open a personal care space from your resident directory.</p><a class="button secondary" href="#overview">View elders</a><ul id="profile-list" hidden></ul></article>
         </div>
         <article class="card padded manual">
           <h2>Optional face preview</h2>
@@ -154,5 +173,15 @@
       </section>
     </div>
   </main>
+<dialog id="elder-dialog" aria-labelledby="add-elder-title">
+  <div class="dialog-heading"><div><p class="eyebrow">GROW YOUR CARE CIRCLE</p><h2 id="add-elder-title">Add an elder</h2></div><button id="close-elder-dialog" type="button" class="secondary" aria-label="Close add elder">Close</button></div>
+            <form id="profile-form"><div class="photo-picker"><div id="new-avatar" class="avatar">+</div><label>Profile photo <span class="muted">(optional)</span><input id="new-elder-photo" type="file" accept="image/jpeg,image/png,image/webp"><small>A display photo, separate from face enrollment.</small></label></div><label>Full name<input name="full_name" required maxlength="150"></label>
+              <label>Location<select id="profile-location" name="location_id" required></select></label>
+              <label>Age <span class="muted">(optional)</span><input name="age" type="number" min="0" max="120"></label>
+              <label>Emergency contact <span class="muted">(optional)</span><input name="emergency_contact_name"></label>
+              <label>Emergency phone <span class="muted">(optional)</span><input name="emergency_contact_phone" type="tel"></label>
+              <button>Create elder profile</button><p id="profile-status" class="status" role="status"></p>
+            </form>
+</dialog>
 </body>
 </html>
