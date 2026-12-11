@@ -11,10 +11,15 @@ from sqlmodel import Session, select
 
 from fall_detection.classifier import DEFAULT_MODEL_DIR, FallClassifier
 
+from .auth import Account, LocationOwner, check_location, check_profile, owned_ids, require_user
+from .auth import router as auth_router
 from .database import create_db_and_tables, get_session
+from .live import router as live_router
 from .models import CameraFall, Location, ElderlyProfile, FallEvent, WorkspaceDetails
 from .medical import router as medical_router, migrate as migrate_medical
 from .care import router as care_router
+from .profile_photos import ProfilePhoto, decode_photo
+from .profile_photos import router as photos_router
 from .vision_routes import router as vision_router, face_available, vision_available
 from .schemas import (
     LocationCreate, LocationRead,
@@ -40,7 +45,7 @@ def model_directory():
 async def lifespan(app: FastAPI):
     create_db_and_tables()
     migrate_medical()
-    directory = Path(os.environ.get("FALL_MODEL_DIR", str(DEFAULT_MODEL_DIR)))
+    directory = model_directory()
     app.state.classifier = None
     try:
         app.state.classifier = FallClassifier(directory)
@@ -151,7 +156,8 @@ def create_profile(
         raise HTTPException(404, "Location not found")
 
     validate_profile_photo(data.face_image_path)
-    profile = ElderlyProfile(**data.model_dump())
+    image = decode_photo(data.avatar_data) if data.avatar_data else None
+    profile = ElderlyProfile(**data.model_dump(exclude={"avatar_data"}))
     session.add(profile)
     session.flush()
     if image:
