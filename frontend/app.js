@@ -1,10 +1,21 @@
+import { setupPeople, photoData } from "./people.js";
+import { setupLive } from "./live.js";
+let account;
+try {
+  const response = await fetch("/auth/me");
+  if (!response.ok) throw new Error("Sign in required");
+  account = await response.json();
+} catch {
+  location.replace("./signin.html");
+  throw new Error("Sign in required");
+}
 import { setupCare } from "./care.js?v=3";
 
 const $ = (id) => document.getElementById(id);
 const state = { locations: [], profiles: [], file: null, report: null, camera: null, previewUrl: null };
 const labels = { fall_detected: "Fall detected", no_fall: "No fall", unknown: "Unknown", sent: "Delivered", pending: "Pending", not_required: "Not required" };
-const formatScore = (value) => value == null ? "â€”" : new Intl.NumberFormat(undefined, {style: "percent", maximumFractionDigits: 1}).format(value);
-const formatTime = (value) => new Date(/(?:Z|[+-]\d\d:\d\d)$/.test(value) ? value : value + "Z").toLocaleString();
+const formatScore = (value) => value == null ? "—" : new Intl.NumberFormat(undefined, {style: "percent", maximumFractionDigits: 1}).format(value);
+const formatTime = (value) => new Date(/(?:Z|[+-]\d\d:\d\d)$/.test(value) ? value : value + "Z").toLocaleString("en-GB", {day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false});
 
 function element(tag, value, className) {
   const node = document.createElement(tag);
@@ -158,7 +169,7 @@ for (const name of ["residents", "contacts"]) {
 let faceUrl;
 submit("face-form", "face-status", async (_, form) => {
   $("face-image").hidden = true;
-  status("face-status", "Checking the reference photosâ€¦");
+  status("face-status", "Checking the reference photos…");
   const response = await request("/vision/face-preview", {method: "POST", body: new FormData(form)});
   if (faceUrl) URL.revokeObjectURL(faceUrl);
   faceUrl = URL.createObjectURL(await response.blob());
@@ -174,7 +185,7 @@ async function refreshHistory() {
   const group = $("history-group").value;
   const id = $("history-record").value;
   $("history-results").replaceChildren();
-  status("history-status", id ? "Loading eventsâ€¦" : "Choose a record to view its events.");
+  status("history-status", id ? "Loading events…" : "Choose a record to view its events.");
   if (!id) return;
   try {
     const events = await api("/history/" + group + "/" + id);
@@ -183,17 +194,21 @@ async function refreshHistory() {
       const row = element("tr");
       const name = state.profiles.find(({id}) => id === event.person_id)?.full_name ||
         (event.person_id == null ? "Unconfirmed resident" : "Profile " + event.person_id);
-      for (const value of [formatTime(event.occurred_at), name, labels[event.event_type], formatScore(event.confidence)]) {
-        row.append(element("td", value));
-      }
+      ["Time", "Person", "Event", "Score"].forEach((heading, index) => {
+        const cell = element("td", [formatTime(event.occurred_at), name, labels[event.event_type], formatScore(event.confidence)][index]);
+        cell.dataset.label = heading;
+        if (event.event_type === "fall_detected" && heading === "Event") cell.className = "event-fall";
+        row.append(cell);
+      });
       const delivery = element("td");
+      delivery.dataset.label = "Alert delivery";
       delivery.append(element("span", labels[event.alert_status] || event.alert_status,
         "badge" + (event.alert_status === "sent" ? " good" : event.alert_status === "pending" ? " warn" : "")));
       row.append(delivery);
       $("history-results").append(row);
     }
     const falls = events.filter(({event_type}) => event_type === "fall_detected").length;
-    status("history-status", events.length ? falls + (falls === 1 ? " fall" : " falls") + " Â· " + events.length + " total events" : "No saved events for this record.");
+    status("history-status", events.length ? falls + (falls === 1 ? " fall" : " falls") + " · " + events.length + " total events" : "No saved events for this record.");
   } catch (error) {
     if (generation === historyRequest) status("history-status", error.message, true);
   }
@@ -333,7 +348,7 @@ submit("analysis-form", "analysis-status", async () => {
   state.report = null;
   renderAnalysis();
   $("source-status").textContent = "Analyzing";
-  $("analyze-button").textContent = "Analyzingâ€¦";
+  $("analyze-button").textContent = "Analyzing…";
   status("analysis-status", "Analyzing video. Longer clips may take several minutes.");
   const data = new FormData();
   data.append("file", state.file);
@@ -373,9 +388,9 @@ submit("analysis-form", "analysis-status", async () => {
 
 function renderAnalysis() {
   const report = state.report;
-  $("frame-count").textContent = report?.frames ?? "â€”";
-  $("window-count").textContent = report?.windows_scored ?? "â€”";
-  $("event-count").textContent = report?.events.length ?? "â€”";
+  $("frame-count").textContent = report?.frames ?? "—";
+  $("window-count").textContent = report?.windows_scored ?? "—";
+  $("event-count").textContent = report?.events.length ?? "—";
   const list = $("detected-events");
   list.replaceChildren();
   const detected = report?.events.map((event) => ({...event, review: false})) || [];
@@ -386,7 +401,9 @@ function renderAnalysis() {
     const usable = report?.mode === "stage4" ? report.windows_scored : report?.frames_with_pose;
     const message = !report ? "Events will appear here after analysis." :
       usable ? "No fall events detected in this recording." : "No pose result to review.";
-    list.append(element("p", message, "muted"));
+    const empty = element("div", undefined, "empty-state");
+    empty.append(element("span", "", "empty-mark"), element("p", message, "muted"));
+    list.append(empty);
     return;
   }
   if (candidates.length) {
@@ -395,7 +412,7 @@ function renderAnalysis() {
   [...detected, ...candidates].sort((a, b) => a.seconds - b.seconds).forEach((event) => {
     const entry = element("article", undefined, "event-item");
     const meta = element("div", undefined, "event-meta");
-    meta.append(element("strong", event.review ? "Possible fall Â· Review" : "Fall detected"),
+    meta.append(element("strong", event.review ? "Possible fall · Review" : "Fall detected", event.review ? "event-title review" : "event-title"),
       element("span", "Track " + event.track_id, "badge"));
     if (event.fall_score != null) meta.append(element("span", formatScore(event.fall_score) + " score", "badge"));
     if (event.fallen_score != null) meta.append(element("span", formatScore(event.fallen_score) + " fallen-posture score", "badge"));
@@ -469,9 +486,9 @@ submit("features-form", "features-status", async () => {
   }
   if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("Enter a JSON object with named features.");
   const result = await post("/predict", {features: data.features || data});
-  $("feature-result").textContent = result.prediction + " Â· Fall score " + formatScore(result.fall_score)
-    + " Â· Threshold " + formatScore(result.threshold) + " Â· " + result.model_version
-    + (result.fallen_score == null ? "" : " Â· Fallen-posture score " + formatScore(result.fallen_score));
+  $("feature-result").textContent = result.prediction + " · Fall score " + formatScore(result.fall_score)
+    + " · Threshold " + formatScore(result.threshold) + " · " + result.model_version
+    + (result.fallen_score == null ? "" : " · Fallen-posture score " + formatScore(result.fallen_score));
   $("feature-result").hidden = false;
 });
 
@@ -482,19 +499,26 @@ let lastRoute = "";
 function navigate() {
   if (!state.loaded) return;
   const requested = location.hash.slice(1);
+  if ((state.analyzing || state.camera) && requested !== lastRoute) {
+    history.replaceState(null, "", "#" + lastRoute);
+    status("analysis-status", "Finish the current analysis or stop recording before leaving this elder's space.", true);
+    return;
+  }
   const page = requested.split("?")[0];
-  const active = ["monitor", "people", "care", "history", "features", "resident"].includes(page) ? page : "monitor";
-  if (active === "resident") {
+  let active;
+  if (page === "resident") {
     const params = new URLSearchParams(requested.split("?")[1] || "");
     const person = state.profiles.find(profile => String(profile.id) === params.get("resident") && String(profile.location_id) === params.get("location"));
     if (person) {
       const url = "./medical.html?resident=" + person.id + "&location=" + person.location_id + "&embedded=1";
       if ($("resident-frame").getAttribute("src") !== url) $("resident-frame").setAttribute("src", url);
     }
-  }
-  for (const section of document.querySelectorAll(".view")) section.hidden = section.id !== active;
-  for (const link of document.querySelectorAll("nav a")) {
-    if (link.hash === "#" + active) link.setAttribute("aria-current", "page");
+    active = "resident";
+  } else active = people.route(requested);
+  lastRoute = requested;
+  for (const section of document.querySelectorAll(".workspace > .view")) section.hidden = section.id !== active;
+  for (const link of document.querySelectorAll(".sidebar nav a, .sidebar-foot a")) {
+    if (link.hash === "#" + active || (active === "elder" && link.hash === "#overview") || (active === "resident" && link.hash === "#people")) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
   if (active === "care") updateCareChoices();
@@ -587,7 +611,8 @@ api("/health").then(({model_loaded, video_analysis_available, face_preview_avail
 
 $("account-label").textContent = account.name + " · " + (account.role === "guardian" ? "Guardian" : "Nursing home");
 $("overview-title").textContent = account.role === "guardian" ? "My elders" : "Resident dashboard";
-document.querySelector('nav a[href="#overview"]').textContent = account.role === "guardian" ? "My elders" : "Residents";
+document.querySelector('nav a[href="#overview"] .nav-label').textContent = account.role === "guardian" ? "My elders" : "Residents";
+document.querySelector('nav a[href="#overview"] .nav-short').textContent = account.role === "guardian" ? "Elders" : "Residents";
 $("overview-description").textContent = "A personal space for everyone in your care.";
 const locationType = document.querySelector('[name="location_type"]');
 locationType.value = account.role === "guardian" ? "home" : "nursing_home";

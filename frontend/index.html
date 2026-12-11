@@ -5,40 +5,38 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>RAFIQ | Care workspace</title>
   <link rel="icon" href="./rafiq-logo.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./styles.css?v=8">
+  <link rel="stylesheet" href="./styles.css?v=9">
+  <link rel="stylesheet" href="./polish.css?v=1">
   <script type="module" src="./app.js?v=5"></script>
 </head>
 <body class="locked">
   <div id="entrance" class="entrance">
     <div class="entrance-shell">
-      <div class="entrance-brand"><img class="brand-logo" src="./rafiq-logo.svg" alt=""> RAFIQ <span>CARE WORKSPACE</span></div>
+      <div class="entrance-brand"><img class="brand-logo" src="./rafiq-logo.svg" alt=""> Rafiq <span>CARE WORKSPACE</span></div>
       <section id="choose-setting">
         <p class="eyebrow">WELCOME TO RAFIQ</p><h1>Care starts here.</h1><p class="entrance-intro">Choose the setting that best describes where you provide care.</p>
-        <div class="setting-grid"><button type="button" class="setting-card" data-setting="nursing_home"><span class="setting-icon">?</span><strong>Nursing home</strong><span>Manage residents, locations and care in one place.</span><b>Continue ?</b></button><button type="button" class="setting-card" data-setting="home"><span class="setting-icon">?</span><strong>Home</strong><span>Set up a workspace for care at home.</span><b>Continue ?</b></button></div>
+        <div class="setting-grid"><button type="button" class="setting-card" data-setting="nursing_home"><span class="setting-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V9l9-6 9 6v12"/><path d="M9 21v-6h6v6M12 8v4M10 10h4"/></svg></span><strong>Nursing home</strong><span>Manage residents, locations and care in one place.</span><b>Continue →</b></button><button type="button" class="setting-card" data-setting="home"><span class="setting-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M12 17.5s-3-1.8-3-3.9a1.6 1.6 0 0 1 3-.8 1.6 1.6 0 0 1 3 .8c0 2.1-3 3.9-3 3.9Z"/></svg></span><strong>Home</strong><span>Set up a workspace for care at home.</span><b>Continue →</b></button></div>
       </section>
-      <section id="setup-setting" hidden><button type="button" class="back-link" id="back-setting">? Back to settings</button><p class="eyebrow">YOUR CARE WORKSPACE</p><h1 id="setup-title">Set up your workspace.</h1><p class="entrance-intro">Add a location to get started, or continue to an existing one.</p>
+      <section id="setup-setting" hidden><button type="button" class="back-link" id="back-setting">← Back to settings</button><p class="eyebrow">YOUR CARE WORKSPACE</p><h1 id="setup-title">Set up your workspace.</h1><p class="entrance-intro">Add a location to get started, or continue to an existing one.</p>
         <div id="existing-wrap" hidden><label>Existing location<select id="existing-location"></select></label><button type="button" class="secondary" id="enter-existing">Enter workspace</button><p class="divider">OR CREATE A NEW LOCATION</p></div>
-        <form id="setup-form" class="setup-form"><label>Location name<input name="name" required maxlength="150" placeholder="e.g. Oakwood Care Home"></label><label>Logo <span class="optional">Optional ? PNG, JPEG or WebP, up to 500 KB</span><input name="logo" type="file" accept="image/png,image/jpeg,image/webp"></label><label>Address <span class="optional">Optional</span><input name="address" maxlength="300"></label><div class="setup-row"><label>Contact <span class="optional">Optional</span><input name="contact" maxlength="200"></label><label>Emergency number <span class="optional">Optional</span><input name="emergency_number" type="tel" maxlength="100"></label></div><button type="submit">Create and enter workspace ?</button><p id="setup-status" class="status" role="status"></p></form>
+        <form id="setup-form" class="setup-form"><label>Location name<input name="name" required maxlength="150" placeholder="e.g. Oakwood Care Home"></label><label>Logo <span class="optional">Optional · PNG, JPEG or WebP, up to 500 KB</span><input name="logo" type="file" accept="image/png,image/jpeg,image/webp"></label><label>Address <span class="optional">Optional</span><input name="address" maxlength="300"></label><div class="setup-row"><label>Contact <span class="optional">Optional</span><input name="contact" maxlength="200"></label><label>Emergency number <span class="optional">Optional</span><input name="emergency_number" type="tel" maxlength="100"></label></div><button type="submit">Create and enter workspace →</button><p id="setup-status" class="status" role="status"></p></form>
       </section>
       <p class="entrance-footer">Thoughtful care, all in one place.</p>
     </div>
   </div>
   <aside class="sidebar">
-    <a class="brand" href="#monitor"><img class="brand-logo" src="./rafiq-logo.svg" alt=""><span>RAFIQ<small>Care workspace</small></span></a>
+    <a class="brand" href="#overview"><img class="brand-logo" src="./rafiq-logo.svg" alt=""><span>Rafiq<small>Care workspace</small></span></a>
     <nav aria-label="Workspace">
-      <a href="#overview">My elders</a>
-      <a href="#monitor"><span aria-hidden="true">◉</span> Monitor</a>
-      <a href="#people"><span aria-hidden="true">◎</span> People &amp; contacts</a>
-      <a href="#care"><span aria-hidden="true">+</span> Care records</a>
-      <button type="button" id="change-setting">Change care setting</button>
-      <a href="#history"><span aria-hidden="true">≡</span> Event history</a>
-      <a href="#features"><span aria-hidden="true">⌘</span> Feature prediction</a>
+      <a href="#overview"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.6c2.6.1 4.4 1.8 5 4.9"/></svg><span class="nav-label">My elders</span><span class="nav-short">Elders</span></a>
+      <a href="#people"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="15" height="18" rx="2.5"/><circle cx="11.5" cy="10" r="2.6"/><path d="M7.5 17c.6-2 2.1-3 4-3s3.4 1 4 3M19 7h2M19 12h2"/></svg><span class="nav-label">People &amp; contacts</span><span class="nav-short">People</span></a>
+      <a href="#care"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.3a4.2 4.2 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20Z"/><path d="M8 12h2l1.2-2.2 2 4.4 1.2-2.2H16"/></svg><span class="nav-label">Care records</span><span class="nav-short">Care</span></a>
+      <button type="button" id="change-setting" class="nav-button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h13l-3.5-3.5M20 16H7l3.5 3.5"/></svg><span class="nav-label">Change setting</span><span class="nav-short">Setting</span></button>
     </nav>
-    <div class="sidebar-foot"><a href="/docs">API documentation</a></div>
+    <div class="sidebar-foot"><p class="sidebar-foot-title">Tools</p><a href="#features"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16M12 4v16M19 4v16"/><circle cx="5" cy="9" r="2"/><circle cx="12" cy="15" r="2"/><circle cx="19" cy="8" r="2"/></svg><span>Feature prediction</span></a><a href="/docs"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M10 13l-2 2 2 2M14 13l2 2-2 2"/></svg><span>API documentation</span></a></div>
   </aside>
 
   <main>
-    <header class="topbar"><span id="workspace-name">Workspace</span><span class="badge" id="service-status">Connecting</span></header>
+    <header class="topbar"><div class="topbar-place"><img class="topbar-logo" src="./rafiq-logo.svg" alt=""><div><span id="workspace-name">Workspace</span><span id="account-label" class="muted">Workspace</span></div></div><div class="topbar-actions"><span class="badge" id="service-status">Connecting</span><button type="button" id="signout" class="secondary signout"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3M15 16l4-4-4-4M19 12H9"/></svg><span>Sign out</span></button></div></header>
     <div class="workspace">
       <section id="overview" class="view" hidden>
         <div class="page-heading directory-heading"><div><p class="eyebrow">YOUR CARE CIRCLE</p><h1 id="overview-title">Residents</h1><p id="overview-description">A personal space for everyone in your care.</p></div><button type="button" id="add-elder">+ Add elder</button></div>
@@ -68,7 +66,7 @@
         </article>
       </section>
       <section id="monitor" class="view">
-        <div class="page-heading"><div><h1>RAFIQ</h1><p>Fall monitoring - analyze a recording and review detected fall events.</p></div></div>
+        <div class="page-heading"><div><h1>RAFIQ</h1><p>Fall monitoring: analyze a recording and review detected fall events.</p></div></div>
         <div class="stats">
           <div><span>Frames processed</span><strong id="frame-count">—</strong></div>
           <div><span>Windows scored</span><strong id="window-count">—</strong></div>
@@ -110,8 +108,8 @@
               <label id="family-resident" hidden>Resident<select id="contact-resident" name="person_id"></select></label>
               <label>Name<input name="name" required maxlength="120"></label>
               <label>Phone<input name="phone" type="tel" required maxlength="25" placeholder="e.g. +20 100 123 4567"></label>
-              <label class="check" id="notify-label"><input name="notify" type="checkbox"> Include in webhook notifications</label>
-              <p id="notify-help" class="muted">Notifications are sent to eligible nurses or family contacts.</p>
+              <label class="check" id="notify-label"><input name="notify" type="checkbox"> Send fall alerts to this contact</label>
+              <p id="notify-help" class="muted">Fall alerts go to the nurses and family members who opt in.</p>
               <button>Add contact</button><p id="contact-status" class="status" role="status"></p>
             </form>
             </details><details open><summary><strong>Care contacts</strong></summary><ul id="care-contacts" class="record-list"></ul></details>
@@ -158,8 +156,8 @@
           <label hidden>Care location<select id="care-location"></select></label>
           <button id="desktop-alerts" type="button" class="secondary">Enable desktop alerts</button>
           <p id="desktop-alert-status" class="status" role="status"></p>
-          <p id="care-status" class="status" role="status"></p>
           <h2>Live camera alerts</h2>
+          <p id="care-status" class="status" role="status"></p>
           <div id="camera-events" class="record-list"></div>
           <h3>Resident fall counts</h3>
           <ul id="care-fall-counts" class="record-list"></ul>
@@ -179,7 +177,7 @@
         </div>
       </section>
       <section id="history" class="view" hidden>
-        <div class="page-heading"><div><h1>Event history</h1><p>Review saved events and webhook delivery status.</p></div></div>
+        <div class="page-heading"><div><h1>Event history</h1><p>Review saved events and alert delivery.</p></div></div>
         <article class="card padded">
           <form id="history-form" class="filter"><label>Group by<select id="history-group"><option value="person">Person</option><option value="location">Location</option></select></label>
             <label>Record<select id="history-record" required></select></label><button>Refresh history</button></form>

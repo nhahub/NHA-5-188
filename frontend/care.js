@@ -1,4 +1,4 @@
-﻿export function setupCare({$, state, api, post, submit, status, fillSelect, element, formatTime, labels}) {
+export function setupCare({$, state, api, post, submit, status, fillSelect, element, formatTime, labels}) {
   const location = $("care-location");
   // The workspace chosen on entry is the source of truth, not the hidden select.
   const workspaceId = () => sessionStorage.getItem("workspace-location") || "";
@@ -91,7 +91,9 @@
       $("camera-events").replaceChildren(...entries);
       $("care-fall-counts").replaceChildren(...residents().map((resident) => {
         const count = counts[resident.id] || 0;
-        return element("li", resident.full_name + " · " + count + (count === 1 ? " fall" : " falls"));
+        const row = element("li", undefined, "count-row");
+        row.append(element("span", resident.full_name), element("strong", count + (count === 1 ? " fall" : " falls"), count ? "count-badge has-falls" : "count-badge"));
+        return row;
       }));
     } catch (error) {
       if (request === generation) status("care-status", error.message, true);
@@ -110,8 +112,17 @@
       if (id !== workspaceId()) return;
       list.replaceChildren(...contacts.map((contact) => {
         const row = element("li", undefined, "contact-row");
-        const label = element("span", contact.name + " · " + contact.role + " · " + contact.phone +
-          (contact.notify ? " · Webhook enabled" : ""));
+        const label = element("div", undefined, "contact-main");
+        const initials = contact.name.replace(/^(Dr\.|Nurse)\s+/i, "").trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase();
+        const badge = element("span", initials, "contact-avatar role-" + contact.role);
+        const text = element("div", undefined, "contact-text");
+        const resident = contact.person_id ? state.profiles.find((profile) => profile.id === contact.person_id)?.full_name : "";
+        const roles = {nurse: "Nurse", doctor: "Doctor", caregiver: "Caregiver", other: "Staff", family: "Family"};
+        const line = element("div", undefined, "contact-line");
+        line.append(element("strong", contact.name), element("span", roles[contact.role] || contact.role, "role-chip role-" + contact.role));
+        text.append(line, element("span", contact.phone + (resident ? " · for " + resident : ""), "muted contact-meta"));
+        label.append(badge, text);
+        if (contact.notify) line.append(element("span", "Gets fall alerts", "badge good alert-optin"));
         const remove = element("button", "Remove", "secondary");
         remove.type = "button";
         remove.addEventListener("click", async () => {

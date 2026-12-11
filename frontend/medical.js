@@ -8,7 +8,11 @@ let revision, selected, data, generation = 0, residentDetails, careLocation;
 const notified = new Set();
 const openCards = new Set();
 const profileLabels = {conditions:"Conditions and chronic illnesses (one per line)", injuries:"Current and previous injuries (one per line)", allergies:"Allergies (one per line)", history:"Medical history",notes:"Medical notes",doctor:"Doctor information",emergency:"Medical emergency contact"};
-const rxLabels = {name:"Medication name",dosage:"Dosage",instructions:"Instructions",frequency:"Frequency",times:"Administration times (UTC)",start:"Start date",end:"End date (optional)",prescriber:"Prescribing doctor (optional)",notes:"Additional notes (optional)"};
+const rxLabels = {name:"Medication name",dosage:"Dosage",instructions:"Instructions",frequency:"Frequency",times:"Administration times",start:"Start date",end:"End date (optional)",prescriber:"Prescribing doctor (optional)",notes:"Additional notes (optional)"};
+// Medication times are stored in UTC; people read and enter them in their local time.
+const localHM = hm => { const d = new Date(); d.setUTCHours(Number(hm.slice(0, 2)), Number(hm.slice(3, 5)), 0, 0); return d.toTimeString().slice(0, 5); };
+const utcHM = hm => { const d = new Date(); d.setHours(Number(hm.slice(0, 2)), Number(hm.slice(3, 5)), 0, 0); return d.toISOString().slice(11, 16); };
+const localStamp = value => { const d = new Date(/(?:Z|[+-]\d\d:\d\d)$/.test(value) ? value : value + "Z"); return Number.isNaN(d.getTime()) ? value : d.toLocaleString("en-GB", {day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false}); };
 function form(id,labels,button){
   for(const [name,title] of Object.entries(labels)){
     if (name === "times") {
@@ -18,7 +22,7 @@ function form(id,labels,button){
       legend.textContent = title;
       const hint = document.createElement("p");
       hint.className = "muted";
-      hint.textContent = "Choose each time in UTC.";
+      hint.textContent = "Times are in your local time.";
       const rows = document.createElement("div");
       rows.className = "time-picker-rows";
       const add = document.createElement("button");
@@ -86,7 +90,7 @@ function render(edit=false){
     for(const k of Object.keys(profileLabels)) el("profileForm").elements[k].value=Array.isArray(r[k])?r[k].join("\n"):r[k];
     el("rx").reset();
   }
-  el("contact").textContent=[r.emergency_contact_name,r.emergency_contact_phone].filter(Boolean).join(" - ");
+  el("contact").textContent=[r.emergency_contact_name,r.emergency_contact_phone].filter(Boolean).join(" · ");
   const values=el("profile-values"); values.replaceChildren();
   for (const [key,label] of Object.entries(profileLabels)) {
     const row=document.createElement("div"); row.className="profile-value";
@@ -102,18 +106,23 @@ function render(edit=false){
     card.ontoggle=()=>card.open ? openCards.add(key) : openCards.delete(key);
     const summary=document.createElement("summary");
     const name=document.createElement("strong"); name.textContent=med.name;
-    const subtitle=document.createElement("span"); subtitle.className="muted"; subtitle.textContent=[med.dosage,med.frequency].filter(Boolean).join(" - ");
+    const subtitle=document.createElement("span"); subtitle.className="muted"; subtitle.textContent=[med.dosage,med.frequency,med.times.map(localHM).join(", ")].filter(Boolean).join(" · ");
     summary.append(name,subtitle);
     const info=document.createElement("div"); info.className="medicine-details";
-    for (const [label,value] of [["Times (UTC)",med.times.join(", ")],["Starts",med.start],["Ends",med.end],["Instructions",med.instructions],["Prescriber",med.prescriber],["Notes",med.notes]]) {
+    for (const [label,value] of [["Times",med.times.map(localHM).join(", ")],["Starts",med.start],["Ends",med.end],["Instructions",med.instructions],["Prescriber",med.prescriber],["Notes",med.notes]]) {
       if (!value) continue;
       const line=document.createElement("p"), title=document.createElement("strong"); title.textContent=label+": "; line.append(title,document.createTextNode(value)); info.append(line);
     }
     card.append(summary,info); active.append(card);
   }
-  list("updates",r.updates,u=>[u.at.replace("T"," ")+" UTC",u.actor,u.action].join(" - "));
+  list("updates",r.updates,u=>[localStamp(u.at),u.actor,u.action].join(" · "));
   const due=data.doses.filter(d=>d.resident===residentId && d.status==="Due");
-  const displayTime=value => value ? value.replace("T", " ") + " UTC" : "";
+  const displayTime=value => {
+    if (!value) return "";
+    const at=new Date(value + "Z");
+    if (Number.isNaN(at.getTime())) return value.replace("T", " ");
+    return at.toLocaleDateString("en-GB", {day: "numeric", month: "short"}) + ", " + at.toTimeString().slice(0, 5);
+  };
   function timing(dose) {
     if (!dose.recorded || dose.status !== "Given") return "";
     const seconds = Math.round((Date.parse(dose.recorded + "Z") - Date.parse(dose.at + "Z")) / 1000);
@@ -132,22 +141,22 @@ function render(edit=false){
   }
   function renderDoses(id, doses) {
     const box=el(id); box.replaceChildren();
-    if (!doses.length) { box.textContent = id === "alerts" ? "No doses due." : "No doses for this selection."; return; }
+    if (!doses.length) { const note=document.createElement("p"); note.className=id === "alerts" ? "empty-note all-clear" : "empty-note"; note.textContent = id === "alerts" ? "All caught up. No doses due right now." : "No doses for this selection."; box.append(note); return; }
     for (const dose of doses) {
       const row=document.createElement("details"); row.className="dose-row";
       const key=id+"-"+dose.id; row.open=openCards.has(key);
       row.ontoggle=()=>row.open ? openCards.add(key) : openCards.delete(key);
       const summary=document.createElement("summary");
-      const title=document.createElement("strong"); title.textContent=dose.name + (dose.dosage ? " - " + dose.dosage : "");
+      const title=document.createElement("strong"); title.textContent=dose.name + (dose.dosage ? " · " + dose.dosage : "");
       const badge=document.createElement("span"); badge.className="dose-badge " + dose.status.toLowerCase(); badge.textContent=dose.status;
-      const scheduled=document.createElement("span"); scheduled.className="dose-summary-time"; scheduled.textContent="Scheduled: " + displayTime(dose.at);
+      const scheduled=document.createElement("span"); scheduled.className="dose-summary-time"; scheduled.textContent=displayTime(dose.at);
       summary.append(title,badge,scheduled); row.append(summary);
       const info=document.createElement("div"); info.className="dose-details";
       info.append(detailLine("Scheduled",displayTime(dose.at)));
       if (dose.recorded) {
         info.append(detailLine(dose.status === "Given" ? "Recorded as given" : "Recorded",displayTime(dose.recorded)));
         const difference=timing(dose); if (difference) { const note=document.createElement("p"); note.className="timing-note"; note.textContent=difference; info.append(note); }
-        if (dose.actor) info.append(detailLine("Recorded by",dose.actor));
+        if (dose.actor) info.append(detailLine("Recorded by",dose.actor.replace(/\s*\(contact \d+\)$/, "")));
       }
       if (dose.instructions) info.append(detailLine("Instructions",dose.instructions));
       row.append(info);
@@ -226,12 +235,12 @@ async function loadResidentDetails() {
   if (!residentDetails) throw Error("Resident not found at this location.");
   const r=residentDetails;
   el("resident-name").textContent=r.full_name;
-  el("resident-meta").textContent=[r.age == null ? "Age not provided" : "Age " + r.age, careLocation.name].join(" - ");
-  el("resident-emergency").textContent=[r.emergency_contact_name,r.emergency_contact_phone].filter(Boolean).join(" - ") || "No emergency contact added";
+  el("resident-meta").textContent=[r.age == null ? "Age not provided" : "Age " + r.age, careLocation.name].join(" · ");
+  el("resident-emergency").textContent=[r.emergency_contact_name,r.emergency_contact_phone].filter(Boolean).join(" · ") || "No emergency contact added";
   const hasPhoto=typeof r.face_image_path === "string" && /^data:image\/(png|jpeg|webp);base64,/.test(r.face_image_path);
   el("resident-photo").hidden=!hasPhoto; el("resident-initial").hidden=hasPhoto;
   if (hasPhoto) el("resident-photo").src=r.face_image_path;
-  el("resident-initial").textContent=r.full_name.trim().charAt(0).toUpperCase() || "R";
+  el("resident-initial").textContent=r.full_name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase() || "R";
 }
 async function loadFallHistory() {
   const response=await fetch("/history/person/"+residentId, {cache:"no-store"});
@@ -245,7 +254,7 @@ async function loadFallHistory() {
     const title=document.createElement("strong"); title.textContent="Fall detected";
     const detail=document.createElement("p");
     const date=new Date(/(?:Z|[+-]\d\d:\d\d)$/.test(event.occurred_at) ? event.occurred_at : event.occurred_at+"Z");
-    detail.textContent=(Number.isNaN(date.getTime()) ? event.occurred_at : date.toLocaleString())+(event.notes ? " - "+event.notes : "");
+    detail.textContent=(Number.isNaN(date.getTime()) ? event.occurred_at : localStamp(event.occurred_at))+(event.notes ? " · "+event.notes : "");
     row.append(title,detail); list.append(row);
   }
 }
@@ -312,7 +321,7 @@ for (const id of ["profileForm", "rx"]) {
       const formData = new FormData(form);
       const body = Object.fromEntries(formData);
       if (id === "rx") {
-        body.times = formData.getAll("times");
+        body.times = formData.getAll("times").map(utcHM);
         if (new Set(body.times).size !== body.times.length) throw Error("Choose a different time for each dose.");
         body.end ||= null;
         await api(selected + "/medications", "POST", body);
