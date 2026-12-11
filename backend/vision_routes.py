@@ -21,6 +21,8 @@ analysis_lock = Lock()
 analysis_progress = {"frames": 0, "total": None}
 analysis_owner = None
 UPLOAD_DIR = Path(__file__).resolve().parents[1] / "artifacts" / "uploads"
+LOCAL_POSE_WEIGHTS = Path(__file__).resolve().parents[1] / "artifacts" / "yolo11l-pose.pt"
+LOCAL_RULES_WEIGHTS = Path(__file__).resolve().parents[1] / "artifacts" / "yolo11n-pose.pt"
 MAX_BYTES = 100 * 1024 * 1024
 VIDEO_TYPES = {".mp4", ".avi", ".mov", ".mkv", ".webm", ".m4v"}
 
@@ -93,7 +95,7 @@ def update_progress(frames, total):
 
 
 @router.post("/video/analyze")
-def analyze(request: Request, file: UploadFile, mode: str = "stage4", user: Account = Depends(require_user)):
+def analyze(request: Request, file: UploadFile, mode: str = "stage4", fast: bool = False, user: Account = Depends(require_user)):
     global analysis_owner
     if mode not in {"stage4", "hybrid", "rules"}:
         raise HTTPException(422, "Choose Stage 4, combined detection, or pose rules.")
@@ -126,16 +128,26 @@ def analyze(request: Request, file: UploadFile, mode: str = "stage4", user: Acco
                   "frames": 0, "frames_with_pose": 0, "events": []}
         if model:
             report["windows_scored"] = 0
-        weights = os.environ.get("FALL_POSE_WEIGHTS") or (
-            "yolo11l-pose.pt" if model else "yolo11n-pose.pt"
-        )
+        local_weights = LOCAL_POSE_WEIGHTS if model and not fast else LOCAL_RULES_WEIGHTS
+        weights = os.environ.get("FALL_POSE_WEIGHTS") or (str(local_weights) if local_weights.is_file() else (
+            local_weights.name
+        ))
         try:
             process(str(target), weights, None, False, {}, "", report, model,
                     include_event_images=True, hybrid=mode == "hybrid",
                     review_drops=mode == "hybrid", on_progress=update_progress)
         except (OSError, ValueError) as exc:
-            logger.warning("Video analysis could not complete: %s", exc)
-            raise HTTPException(422, "Could not analyze the video. Check the file and pose weights.") from exc
+            logger.exception("Video analysis could not complete")
+            detail = str(exc)
+            if detail.startswith("Cannot open video source"):
+                message = "Could not open this video. Try a playable MP4 or WebM file."
+            elif detail.startswith("Video ended early"):
+                message = "The video could not be decoded completely. Try exporting it again as MP4."
+            elif "pose weights" in detail.lower() or "pose.pt" in detail.lower():
+                message = "The pose model could not be loaded. Run python -m fall_detection.setup_models on the server, then restart it."
+            else:
+                message = "Video analysis failed. Check the server log for the cause."
+            raise HTTPException(422, message) from exc
         return report
     finally:
         try:

@@ -5,6 +5,7 @@ import json
 import math
 import os
 from time import monotonic
+from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
 from starlette.concurrency import run_in_threadpool
@@ -25,7 +26,8 @@ active_accounts = set()
 class LiveDetector:
     def __init__(self):
         from ultralytics import YOLO
-        self.model = YOLO(os.environ.get("FALL_LIVE_POSE_WEIGHTS", "yolo11n-pose.pt"))
+        local_weights = Path(__file__).resolve().parents[1] / "artifacts" / "yolo11n-pose.pt"
+        self.model = YOLO(os.environ.get("FALL_LIVE_POSE_WEIGHTS") or (str(local_weights) if local_weights.is_file() else "yolo11n-pose.pt"))
         if self.model.task != "pose":
             raise ValueError("Live monitoring requires pose weights.")
         self.monitor = FallMonitor()

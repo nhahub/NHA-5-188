@@ -1,14 +1,15 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Rafiq | Your care workspace</title><link rel="stylesheet" href="./styles.css?v=9"><link rel="stylesheet" href="./polish.css?v=1"><link rel="icon" href="./rafiq-logo.svg" type="image/svg+xml"><script type="module" src="./signin.js"></script></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Rafiq | Your care workspace</title><link rel="stylesheet" href="./styles.css?v=9"><link rel="stylesheet" href="./polish.css?v=1"><link rel="icon" href="./rafiq-logo.svg" type="image/svg+xml"><script type="module" src="./signin.js?v=2"></script></head>
 <body class="auth-page">
   <main class="auth-card card padded">
     <div class="auth-brand"><img class="brand-logo" src="./rafiq-logo.svg" alt=""><span>Rafiq</span><small>CARE WORKSPACE</small></div>
-    <h1 id="auth-title">Welcome back</h1><p>Keep your elders' profiles and monitoring together.</p>
+    <section id="choose-account-type"><h1>Choose your care setting</h1><p>Choose how you provide care to continue.</p><div class="setting-grid"><button type="button" data-role="nursing_home">Nursing home</button><button type="button" data-role="guardian">Home care</button></div></section>
+    <section id="auth-panel" hidden><button id="change-account-type" class="back-link" type="button">← Change care setting</button><h1 id="auth-title">Welcome back</h1><p id="auth-setting"></p>
     <form id="auth-form">
       <div id="signup-fields" hidden>
         <label>Your name or nursing home name<input id="account-name" name="name" maxlength="150" autocomplete="name"></label>
-        <label>Account type<select name="role"><option value="guardian">Individual / guardian</option><option value="nursing_home">Nursing home</option></select></label>
+        <input name="role" id="account-role" type="hidden">
         <p class="muted">Guardians manage their elders. Nursing homes manage multiple residents and care locations.</p>
       </div>
       <label>Email<input name="email" type="email" required maxlength="254" autocomplete="email"></label>
@@ -17,5 +18,6 @@
       <button id="auth-submit">Sign in</button><p id="auth-status" class="status" role="status"></p>
     </form>
     <button id="auth-toggle" type="button" class="secondary">Create an account</button>
+    </section>
   </main>
 </body></html>

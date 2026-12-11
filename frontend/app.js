@@ -1,4 +1,4 @@
-import { setupPeople, photoData } from "./people.js";
+import { setupPeople, photoData } from "./people.js?v=3";
 import { setupLive } from "./live.js";
 let account;
 try {
@@ -366,7 +366,7 @@ submit("analysis-form", "analysis-status", async () => {
     }
   }, 1500);
   try {
-    state.report = await api("/video/analyze?mode=" + $("method").value, {method: "POST", body: data});
+    state.report = await api("/video/analyze?mode=" + ($("method").value === "hybrid-fast" ? "hybrid&fast=true" : $("method").value), {method: "POST", body: data});
     renderAnalysis();
     const usable = state.report.mode === "stage4" ? state.report.windows_scored : state.report.frames_with_pose;
     const seconds = state.report.processing_seconds;
@@ -423,11 +423,11 @@ function renderAnalysis() {
       else result.textContent = "This browser cannot seek in the uploaded video.";
     });
     const select = element("select", undefined, "event-profile");
-    const label = element("label", "Assign to profile");
+    const label = element("label", "Which resident is this?");
     const subject = state.profiles.find(p => p.id === state.elderId);
     fillSelect(select, subject ? [subject] : state.profiles, "full_name", "Choose a profile");
     if (subject) select.value = subject.id;
-    label.textContent = subject ? "Confirm this tracked person is " + subject.full_name : "Assign to profile";
+    label.textContent = subject ? "Confirm this tracked person is " + subject.full_name : "Which resident is this?";
     label.append(select);
     const save = element("button", event.review ? "Confirm fall and save" : "Save to history");
     save.type = "button";
@@ -518,7 +518,7 @@ function navigate() {
   lastRoute = requested;
   for (const section of document.querySelectorAll(".workspace > .view")) section.hidden = section.id !== active;
   for (const link of document.querySelectorAll(".sidebar nav a, .sidebar-foot a")) {
-    if (link.hash === "#" + active || (active === "elder" && link.hash === "#overview") || (active === "resident" && link.hash === "#people")) link.setAttribute("aria-current", "page");
+    if (link.hash === "#" + active || (active === "elder" && link.hash === "#fall-detection") || (active === "resident" && link.hash === "#people")) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
   if (active === "care") updateCareChoices();
@@ -536,16 +536,17 @@ async function enterWorkspace(id) {
   sessionStorage.setItem("workspace-location", id);
   const selected = existingLocations.find(item => String(item.id) === String(id));
   $("workspace-name").textContent = selected?.name || "Workspace";
-  if (!location.hash || !["#monitor", "#people", "#care", "#history", "#features", "#resident"].includes(location.hash.split("?")[0])) location.hash = "people";
+  if (!location.hash || !["#monitor", "#people", "#care", "#history", "#fall-detection", "#resident"].includes(location.hash.split("?")[0])) location.hash = "fall-detection";
   await loadRecords();
   navigate();
   if (!state.locations.some(item => String(item.id) === String(id))) throw Error("This workspace is unavailable. Please select your location again.");
+  localStorage.setItem("rafiq-workspace-" + account.id, String(id));
   $("profile-location").value = id;
   document.body.classList.remove("locked");
   $("entrance").hidden = true;
 }
-document.querySelectorAll("[data-setting]").forEach(button => button.addEventListener("click", async () => {
-  chosenSetting = button.dataset.setting;
+async function chooseSetting(setting) {
+  chosenSetting = setting;
   $("choose-setting").hidden = true;
   $("setup-setting").hidden = false;
   $("setup-title").textContent = chosenSetting === "nursing_home" ? "Set up your nursing home." : "Set up your home.";
@@ -554,12 +555,13 @@ document.querySelectorAll("[data-setting]").forEach(button => button.addEventLis
     fillSelect($("existing-location"), existingLocations, "name", "Choose a location");
     $("existing-wrap").hidden = !existingLocations.length;
   } catch (error) { status("setup-status", error.message, true); }
-}));
+}
+document.querySelectorAll("[data-setting]").forEach(button => button.addEventListener("click", () => chooseSetting(button.dataset.setting)));
 $("back-setting").onclick = showEntrance;
 $("change-setting").onclick = showEntrance;
 $("enter-existing").onclick = async () => {
   if (!$("existing-location").value) return status("setup-status", "Choose a location first.", true);
-  try { location.hash = "people"; await enterWorkspace($("existing-location").value); } catch (error) { status("setup-status", error.message, true); }
+  try { location.hash = "fall-detection"; await enterWorkspace($("existing-location").value); } catch (error) { status("setup-status", error.message, true); }
 };
 submit("setup-form", "setup-status", async (data, form) => {
   const file = form.elements.logo.files[0];
@@ -579,13 +581,18 @@ submit("setup-form", "setup-status", async (data, form) => {
     throw Error("The location was created, but its extra details could not be saved. Restart the server and select it above. " + error.message);
   }
   form.reset();
-  window.location.hash = "people";
+  window.location.hash = "fall-detection";
   await enterWorkspace(location.id);
 });
-if (sessionStorage.getItem("care-setting") && sessionStorage.getItem("workspace-location")) {
-  chosenSetting = sessionStorage.getItem("care-setting");
-  api("/locations").then(items => { existingLocations = items; return enterWorkspace(sessionStorage.getItem("workspace-location")); }).catch(showEntrance);
-} else showEntrance();
+const rememberedWorkspace = localStorage.getItem("rafiq-workspace-" + account.id);
+chosenSetting = account.role === "guardian" ? "home" : "nursing_home";
+if (rememberedWorkspace) {
+  api("/locations").then(items => {
+    existingLocations = items;
+    if (!items.some(item => String(item.id) === rememberedWorkspace)) throw Error("Workspace unavailable");
+    return enterWorkspace(rememberedWorkspace);
+  }).catch(() => chooseSetting(chosenSetting));
+} else chooseSetting(chosenSetting);
 window.addEventListener("message", event => {
   if (event.origin === location.origin && event.source === $("resident-frame").contentWindow && event.data?.type === "resident-updated") loadRecords().catch(() => {});
 });
@@ -601,6 +608,7 @@ api("/health").then(({model_loaded, video_analysis_available, face_preview_avail
     $("method").value = "rules";
     $("method").querySelector('[value="stage4"]').disabled = true;
     $("method").querySelector('[value="hybrid"]').disabled = true;
+    $("method").querySelector('[value="hybrid-fast"]').disabled = true;
   }
   $("face-button").disabled = !face_preview_available;
   if (!face_preview_available) status("face-status", "Enable the optional OpenCV contrib environment to preview faces.");
@@ -624,6 +632,6 @@ if (account.role === "guardian") {
 setupLive({$, state, status});
 $("signout").onclick = async () => {
   window.dispatchEvent(new Event("session-ended"));
-  try { await post("/auth/signout", {}); location.replace("./signin.html"); }
+  try { await post("/auth/signout", {}); sessionStorage.removeItem("workspace-location"); sessionStorage.removeItem("care-setting"); location.replace("./signin.html"); }
   catch (error) { alert(error.message); }
 };

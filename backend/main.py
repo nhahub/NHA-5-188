@@ -124,7 +124,8 @@ def list_locations(session: Session = Depends(get_session), user: Account = Depe
 
 
 @app.put("/locations/{location_id}/workspace")
-def save_workspace(location_id: int, details: WorkspaceDetails, session: Session = Depends(get_session)):
+def save_workspace(location_id: int, details: WorkspaceDetails, session: Session = Depends(get_session), user: Account = Depends(require_user)):
+    check_location(session, user, location_id)
     if session.get(Location, location_id) is None:
         raise HTTPException(404, "Location not found")
     if details.location_id != location_id:
@@ -137,7 +138,8 @@ def save_workspace(location_id: int, details: WorkspaceDetails, session: Session
 
 
 @app.get("/locations/{location_id}/workspace")
-def get_workspace(location_id: int, session: Session = Depends(get_session)):
+def get_workspace(location_id: int, session: Session = Depends(get_session), user: Account = Depends(require_user)):
+    check_location(session, user, location_id)
     if session.get(Location, location_id) is None:
         raise HTTPException(404, "Location not found")
     return session.get(WorkspaceDetails, location_id) or {"location_id": location_id}

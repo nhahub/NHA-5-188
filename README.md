@@ -154,11 +154,17 @@ Run the commands from the project root with Python 3.10 or later.
 ### Open the dashboard
 
 ```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
 python -m pip install -r requirements.txt -r requirements-vision.txt
+python -m fall_detection.setup_models
 python -m uvicorn backend.main:app --port 8001
 ```
 
-Open [the local dashboard](http://127.0.0.1:8001/app/). Create an account or sign in. Choose **Individual / guardian** for your household or **Nursing home** for a facility. Signup creates your first location automatically. Add elders under **People & locations**; the **My elders / Residents** dashboard opens each elder's history. Both account types support multiple elder profiles; nursing homes also support multiple care locations.
+On macOS or Linux, activate the environment with `source .venv/bin/activate` instead. Run the remaining commands as shown. Installing the vision requirements installs Ultralytics, its PyTorch and OpenCV dependencies, and the LAP tracker. The setup command downloads and verifies two official Ultralytics pose checkpoints (about 57 MB total) into the ignored `artifacts/` directory. Internet access is required for installation and this one-time model download. Run it again after a fresh clone, or copy verified model files into `artifacts/`. If the download fails, check access to GitHub and rerun the command; it resumes setup by verifying any completed files.
+
+Open [the local dashboard](http://127.0.0.1:8001/app/). Choose **Home care** or **Nursing home**, then create an account or sign in. Signup creates your first location automatically. Fall detection opens first and accepts a video without a resident profile. Add residents under **People & contacts** to save detected events to their history.
 
 Accounts use salted scrypt password hashes and revocable, one-day HttpOnly session cookies. API routes enforce location ownership, including care contacts, face references, history and live camera access. Sign out invalidates the session. Authentication attempts are limited per client IP in the single server process.
 
@@ -170,16 +176,15 @@ python -m backend.claim_location --email guardian@example.com --location 1
 
 The command refuses already-owned locations and mismatched account/location types. Back up `fall_detection.db` before migrating. A nursing-home account currently represents one shared workspace login; separate staff invitations and staff permission levels are not implemented.
 
-FastAPI serves the frontend and API on the same port. Train Stage 4 using the command below if the dashboard reports that its model is unavailable. Set `FALL_POSE_WEIGHTS` before starting the server to use an existing local pose checkpoint. Otherwise the first analysis may download the configured YOLO weights.
+FastAPI serves the frontend and API on the same port. The trained Stage 4 classifier is included in `analysis/model_results/`; `artifacts/stage4/` takes precedence if present. The setup command installs the pose checkpoints used by video analysis and live monitoring. Set `FALL_POSE_WEIGHTS` or `FALL_LIVE_POSE_WEIGHTS` before starting the server to override their paths. For deployment, run the dependency installation and model setup on the server or include the verified checkpoints in its image; downloading them only on a developer's machine does not provision a deployed server. Restart the server after changing its files or environment.
 
 - **Live camera** is available inside each elder profile beside **Upload video** and **Fall history**. Open a profile, choose **Live camera**, and press **Start live monitoring**. Frames stream to `/profiles/{person_id}/live`; the server checks profile access and derives its location. Keep only that resident in view: this is a profile-assigned camera, not automatic identity recognition. Each connection keeps its own YOLO Nano Pose tracker and fall-episode state. Detected falls are saved to that profile?s history and queue alerts, including opted-in family follow-ups. Frames are not saved. The camera stops when you change tabs or profiles, hide the browser tab, sign out or press Stop. Slow processing is displayed because frame gaps can prevent fall detection.
 - **Monitor** accepts video uploads and short browser webcam recordings. Stop the recording, then select **Analyze video**. Use **Save recording** if you want to retain a webcam clip for troubleshooting. Review the marked track and choose its profile before saving a detected event to history. Uploads are removed from the server after analysis.
 - **Combined detection** can also mark rapid drops as **Possible fall · Review**, including some overhead views where the head or top of the tracked box drops as the visible body shortens. These candidates require manual confirmation before they appear in history or alert delivery. The separately trained fallen-posture score can corroborate a recent descent on the same tracked person.
 - **People & locations** creates records used to assign events and offers an optional face preview for a photo and reference ZIP. Enable the OpenCV contrib environment below and start the server from that environment. The preview does not assign profile identities to fall events.
 - **Event history** shows saved events and webhook delivery by person or location. It also accepts manual events.
-- **Feature prediction** accepts an 83-feature JSON object such as `artifacts/stage4/example_input.json`.
 
-Webcam recording requires browser camera permission on localhost or HTTPS. Each profile offers Upload video for completed clips and Live camera for continuous browser monitoring. The Python webcam command below also supports continuous local monitoring. Live browser monitoring permits one camera per account and two total per server process. Run one Uvicorn worker for this pilot. Use `FALL_LIVE_POSE_WEIGHTS` to select a local Nano Pose checkpoint; otherwise the first live connection may download `yolo11n-pose.pt`. Run the separate alert worker for webhook delivery.
+Webcam recording requires browser camera permission on localhost or HTTPS. Each profile offers Upload video for completed clips and Live camera for continuous browser monitoring. The Python webcam command below also supports continuous local monitoring. Live browser monitoring permits one camera per account and two total per server process. Run one Uvicorn worker for this pilot. Run the separate alert worker for webhook delivery.
 
 ### Pilot a CCTV camera
 

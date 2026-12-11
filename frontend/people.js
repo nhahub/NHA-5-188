@@ -134,6 +134,13 @@ export function setupPeople({$, state, account, api, status, element, fillSelect
   }
 
   function route(requested) {
+    if (requested === "fall-detection") {
+      state.elderId = null;
+      $("detection-monitor-slot").append(monitor);
+      monitor.hidden = false;
+      renderAnalysis();
+      return "fall-detection";
+    }
     let match = /^elder\/(\d+)\/(analysis|live|history)$/.exec(requested);
     if (["", "overview", "monitor", "history"].includes(requested) && account.role === "guardian" && state.profiles.length === 1) {
       const tab = requested === "history" ? "history" : "analysis";
@@ -143,6 +150,7 @@ export function setupPeople({$, state, account, api, status, element, fillSelect
     if (match) {
       const profile = state.profiles.find(p => p.id === Number(match[1]));
       if (profile) {
+        $("elder-analysis-slot").append(monitor);
         selectElder(profile);
         const history = match[2] === "history";
         for (const tab of ["analysis", "live", "history"]) {
@@ -157,7 +165,7 @@ export function setupPeople({$, state, account, api, status, element, fillSelect
       window.history.replaceState(null, "", "#overview");
     }
     $("preview").pause();
-    return ["people", "care", "features"].includes(requested) ? requested : "overview";
+    return ["people", "care", "fall-detection"].includes(requested) ? requested : "overview";
   }
   return {render, route};
 }

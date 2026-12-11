@@ -65,9 +65,11 @@ class AccountsTests(unittest.TestCase):
         self.assertEqual(len(self.client.get("/locations").json()), 1)
         self.assertEqual(self.client.get("/profiles").json(), [])
         for path in [f"/history/person/{ids[0]}", f"/history/location/{first}",
+                     f"/locations/{first}/workspace",
                      f"/care/locations/{first}/contacts", f"/care/locations/{first}/camera-events",
                      f"/care/locations/{first}/fall-counts"]:
             self.assertEqual(self.client.get(path).status_code, 404, path)
+        self.assertEqual(self.client.put(f"/locations/{first}/workspace", json={"location_id": first}).status_code, 404)
         self.assertEqual(self.client.post("/profiles", json={"location_id": first, "full_name": "Bad"}).status_code, 404)
         self.assertEqual(self.client.post("/history/events", json={"person_id": ids[0]}).status_code, 404)
         self.assertEqual(self.client.delete(f"/care/contacts/{contact}").status_code, 404)
